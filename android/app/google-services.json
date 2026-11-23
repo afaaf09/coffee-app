@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "84081840844",
+    "project_id": "itcs444-cafe-app",
+    "storage_bucket": "itcs444-cafe-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:84081840844:android:189969742fc8a09dc16869",
+        "android_client_info": {
+          "package_name": "com.example.itcs444_coffee_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAekq3JHo2lBBuMjN9NMJg50MuEHnuIJRA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
