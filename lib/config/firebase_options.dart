@@ -49,7 +49,6 @@ class DefaultFirebaseOptions {
     storageBucket: 'itcs444-cafe-app.firebasestorage.app',
     measurementId: 'G-JPR5EFJ42S',
   );
-
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyAekq3JHo2lBBuMjN9NMJg50MuEHnuIJRA',
     appId: '1:84081840844:android:189969742fc8a09dc16869',
@@ -57,7 +56,6 @@ class DefaultFirebaseOptions {
     projectId: 'itcs444-cafe-app',
     storageBucket: 'itcs444-cafe-app.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyBP9z9ycZvAtclnyG97woid2C88dJzpjW8',
     appId: '1:84081840844:ios:aebe20c901d6b903c16869',
@@ -66,7 +64,6 @@ class DefaultFirebaseOptions {
     storageBucket: 'itcs444-cafe-app.firebasestorage.app',
     iosBundleId: 'com.example.itcs444CoffeeApp',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyBP9z9ycZvAtclnyG97woid2C88dJzpjW8',
     appId: '1:84081840844:ios:aebe20c901d6b903c16869',
