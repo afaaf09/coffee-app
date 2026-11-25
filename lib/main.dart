@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'config/firebase_options.dart';
-import 'scripts/seed_screen.dart';
+import 'package:provider/provider.dart';
+import 'firebase_options.dart';
+import 'auth_profiles/controllers/auth_controller.dart';
+import 'auth_profiles/auth_gate.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,12 +13,18 @@ void main() async {
 
 class CoffeeApp extends StatelessWidget {
   const CoffeeApp({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Coffee App',
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF6F4E37), useMaterial3: true),
-      home: const SeedScreen(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthController()),
+      ],
+      child: MaterialApp(
+        title: 'Coffee App',
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF6F4E37), useMaterial3: true),
+        home: const AuthGate(),
+      ),
     );
   }
 }
