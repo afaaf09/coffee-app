@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:itcs444_coffee_app/auth_profiles/models/app_user.dart';
 import 'package:itcs444_coffee_app/auth_profiles/services/auth_service.dart';
-
+// Step 1: Define the AuthController class that extends ChangeNotifier to manage authentication state and user profile information.
 class AuthController extends ChangeNotifier {
   final _service = AuthService();
   StreamSubscription<String?>? _sub;
@@ -29,7 +29,7 @@ class AuthController extends ChangeNotifier {
     isLoading = false;
     notifyListeners();
   }
-
+// Step 2: Implement the register method to handle user registration, including input validation, calling the AuthService, and updating the state accordingly.
   Future<bool> register({
     required String name,
     required String email,
@@ -59,7 +59,7 @@ class AuthController extends ChangeNotifier {
       return false;
     }
   }
-
+// Step 3: Implement the login method to handle user login, including input validation, calling the AuthService, and updating the state accordingly.
   Future<void> login(String email, String password) async {
     if (email.trim().isEmpty || password.isEmpty) {
       error = 'Please enter email and password';
@@ -78,7 +78,7 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
     }
   }
-
+// Step 4: Implement the logout method to handle user logout by calling the AuthService and updating the state accordingly.
   Future<void> logout() => _service.logout();
 
   @override

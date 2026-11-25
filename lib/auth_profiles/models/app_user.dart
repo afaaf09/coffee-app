@@ -1,3 +1,4 @@
+//Step 1: Define the AppUser class to represent a user in the application, including their profile information and preferences.
 class AppUser {
   final String id;
   final String role; // 'customer' or 'owner'
@@ -23,6 +24,7 @@ class AppUser {
 
   bool get isOwner => role == 'owner';
 
+//Step 2: Implement a factory constructor to create an AppUser instance from a Firestore document snapshot, and a method to convert an AppUser instance to a map for storage in Firestore.
   factory AppUser.fromMap(String id, Map<String, dynamic> m) => AppUser(
         id: id,
         role: m['role'] ?? 'customer',
