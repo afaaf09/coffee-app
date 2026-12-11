@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../auth_profiles/controllers/auth_controller.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../screens/customer_dashboard.dart';
+import '../widgets/fade_slide_animation.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -16,12 +17,14 @@ class _CustomerShellState extends State<CustomerShell> {
   int _selectedIndex = 0;
 
   List<Widget> get _pages => [
-  CustomerDashboard(
-    onExplore: () {
-      setState(() {
-        _selectedIndex = 1;
-      });
-    },
+  FadeSlideAnimation(
+    child: CustomerDashboard(
+      onExplore: () {
+        setState(() {
+          _selectedIndex = 1;
+        });
+      },
+    ),
   ),
   const Center(child: Text('Explore')),
   const Center(child: Text('My Bookings')),
