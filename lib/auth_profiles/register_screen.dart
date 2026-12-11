@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:itcs444_coffee_app/auth_profiles/controllers/auth_controller.dart';
 
 import '../themes/app_colors.dart';
-import "../themes/app_theme.dart";
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
