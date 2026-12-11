@@ -172,7 +172,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               }
 
               return SizedBox(
-                height: 235,
+                height: 260,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: filtered.length,
@@ -317,9 +317,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                 ),
                 const SizedBox(height: 6),
 
-CafeRating(
-  branchId: branch.id,
-),
+                CafeRating(branchId: branch.id),
 
                 const SizedBox(height: 6),
 
