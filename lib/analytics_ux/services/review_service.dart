@@ -5,13 +5,8 @@ import '../models/cafe_review.dart';
 class ReviewService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  CollectionReference<Map<String, dynamic>> _reviews(
-    String branchId,
-  ) {
-    return _db
-        .collection('branches')
-        .doc(branchId)
-        .collection('reviews');
+  CollectionReference<Map<String, dynamic>> _reviews(String branchId) {
+    return _db.collection('branches').doc(branchId).collection('reviews');
   }
 
   // Retrieve all reviews for one café branch.
@@ -21,40 +16,23 @@ class ReviewService {
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
-              .map(
-                (doc) => CafeReview.fromMap(
-                  doc.id,
-                  doc.data(),
-                ),
-              )
+              .map((doc) => CafeReview.fromMap(doc.id, doc.data()))
               .toList(),
         );
   }
 
   // Create or update a customer's review.
-  Future<void> saveReview(
-    String branchId,
-    CafeReview review,
-  ) async {
-    await _reviews(branchId)
-        .doc(review.customerId)
-        .set(review.toMap());
+  Future<void> saveReview(String branchId, CafeReview review) async {
+    await _reviews(branchId).doc(review.customerId).set(review.toMap());
   }
 
   // Delete a customer's review.
-  Future<void> deleteReview(
-    String branchId,
-    String customerId,
-  ) async {
-    await _reviews(branchId)
-        .doc(customerId)
-        .delete();
+  Future<void> deleteReview(String branchId, String customerId) async {
+    await _reviews(branchId).doc(customerId).delete();
   }
 
   // Calculate the average of each rating attribute.
-  static Map<String, dynamic> calculateSummary(
-    List<CafeReview> reviews,
-  ) {
+  static Map<String, dynamic> calculateSummary(List<CafeReview> reviews) {
     if (reviews.isEmpty) {
       return {
         'coffeeQuality': 0.0,
@@ -87,32 +65,25 @@ class ReviewService {
   }
 
   // Provide live rating averages to other screens.
-  Stream<Map<String, dynamic>> watchSummary(
-    String branchId,
-  ) {
+  Stream<Map<String, dynamic>> watchSummary(String branchId) {
     return watchReviews(branchId).map(calculateSummary);
   }
 
-  Future<double?> getOwnerAverageRating(
-  List<String> branchIds,
-) async {
-  double total = 0;
-  int count = 0;
+  Future<double?> getOwnerAverageRating(List<String> branchIds) async {
+    double total = 0;
+    int count = 0;
 
-  for (final branchId in branchIds) {
-    final snapshot = await _reviews(branchId).get();
+    for (final branchId in branchIds) {
+      final snapshot = await _reviews(branchId).get();
 
-    for (final doc in snapshot.docs) {
-      final review = CafeReview.fromMap(
-        doc.id,
-        doc.data(),
-      );
+      for (final doc in snapshot.docs) {
+        final review = CafeReview.fromMap(doc.id, doc.data());
 
-      total += review.overallRating;
-      count++;
+        total += review.overallRating;
+        count++;
+      }
     }
-  }
 
-  return count == 0 ? null : total / count;
-}
+    return count == 0 ? null : total / count;
+  }
 }
