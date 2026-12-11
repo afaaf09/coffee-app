@@ -136,10 +136,10 @@ class OwnerDashboard extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: _statCard(
-                          'Revenue',
-                          '—',
-                          Icons.account_balance_wallet_outlined,
-                        ),
+  'Average rating',
+  '—',
+  Icons.star_outline_rounded,
+),
                       ),
                     ],
                   ),
