@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:itcs444_coffee_app/auth_profiles/controllers/auth_controller.dart';
 import 'package:itcs444_coffee_app/auth_profiles/login_screen.dart';
+import '../analytics_ux/navigation/customer_shell.dart';
+import '../analytics_ux/navigation/owner_shell.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -16,30 +18,18 @@ class AuthGate extends StatelessWidget {
       }
       return const LoginScreen();
     }
-    return const _TempHomeScreen();
-  }
+    if (c.role == 'owner') {
+  return const OwnerShell();
 }
 
-// TEMPORARY. S5 replaces this with the role-based shells and dashboards.
-class _TempHomeScreen extends StatelessWidget {
-  const _TempHomeScreen();
+if (c.role == 'customer') {
+  return const CustomerShell();
+}
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.watch<AuthController>();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Home'),
-        actions: [
-          IconButton(icon: const Icon(Icons.logout), onPressed: () => c.logout()),
-        ],
-      ),
-      body: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Welcome ${c.user!.name}', style: const TextStyle(fontSize: 22)),
-          Text('Role: ${c.role}'),
-        ]),
-      ),
-    );
+return const Scaffold(
+  body: Center(
+    child: Text('Account role not recognized'),
+  ),
+);
   }
 }
