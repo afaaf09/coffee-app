@@ -173,7 +173,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         items: const [
                           DropdownMenuItem(
                             value: 'customer',
-                            child: Text('Coffee Explorer'),
+                            child: Text('Customer'),
                           ),
                           DropdownMenuItem(
                             value: 'owner',
