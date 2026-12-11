@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,6 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../themes/app_colors.dart';
 import '../../auth_profiles/controllers/auth_controller.dart';
 import '../../auth_profiles/models/branch.dart';
+import '../services/review_service.dart';
+import 'cafe_reviews_screen.dart';
 
 class OwnerDashboard extends StatelessWidget {
   final VoidCallback onBookings;
@@ -22,7 +25,9 @@ class OwnerDashboard extends StatelessWidget {
     final name = user?.name.trim() ?? '';
 
     if (user == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
     }
 
     return SingleChildScrollView(
@@ -56,7 +61,10 @@ class OwnerDashboard extends StatelessWidget {
 
           const Text(
             'Manage and monitor your café\'s performance.',
-            style: TextStyle(fontSize: 12, color: AppColors.secondaryText),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText,
+            ),
           ),
 
           const SizedBox(height: 24),
@@ -75,22 +83,27 @@ class OwnerDashboard extends StatelessWidget {
               }
 
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(
+                  child: CircularProgressIndicator(),
+                );
               }
 
               final docs = snapshot.data!.docs;
 
               final branches = docs
-                  .map((doc) => Branch.fromMap(doc.id, doc.data()))
+                  .map((doc) =>
+                      Branch.fromMap(doc.id, doc.data()))
                   .toList();
 
               final activeBranches = docs
-                  .where((doc) => doc.data()['isActive'] == true)
+                  .where((doc) =>
+                      doc.data()['isActive'] == true)
                   .length;
 
               final totalSeating = branches.fold<int>(
                 0,
-                (total, branch) => total + branch.seatingCapacity,
+                (total, branch) =>
+                    total + branch.seatingCapacity,
               );
 
               return Column(
@@ -101,7 +114,7 @@ class OwnerDashboard extends StatelessWidget {
 
                   const SizedBox(height: 16),
 
-                  // Statistics
+                  // Statistics - first row
                   Row(
                     children: [
                       Expanded(
@@ -111,7 +124,9 @@ class OwnerDashboard extends StatelessWidget {
                           Icons.storefront_outlined,
                         ),
                       ),
+
                       const SizedBox(width: 12),
+
                       Expanded(
                         child: _statCard(
                           'Total seating',
@@ -124,6 +139,7 @@ class OwnerDashboard extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
+                  // Statistics - second row
                   Row(
                     children: [
                       Expanded(
@@ -133,13 +149,40 @@ class OwnerDashboard extends StatelessWidget {
                           Icons.calendar_month_outlined,
                         ),
                       ),
+
                       const SizedBox(width: 12),
+
+                      // Retrieve average customer rating
                       Expanded(
-                        child: _statCard(
-  'Average rating',
-  '—',
-  Icons.star_outline_rounded,
-),
+                        child: FutureBuilder<double?>(
+                          future: ReviewService()
+                              .getOwnerAverageRating(
+                            branches
+                                .map((branch) => branch.id)
+                                .toList(),
+                          ),
+                          builder: (context, snapshot) {
+                            String rating = '—';
+
+                            if (snapshot.hasError) {
+                              rating = 'N/A';
+                            } else if (
+                              snapshot.connectionState ==
+                                  ConnectionState.waiting
+                            ) {
+                              rating = '...';
+                            } else if (snapshot.data != null) {
+                              rating =
+                                  '${snapshot.data!.toStringAsFixed(1)}/5';
+                            }
+
+                            return _statCard(
+                              'Average rating',
+                              rating,
+                              Icons.star_outline_rounded,
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -180,10 +223,26 @@ class OwnerDashboard extends StatelessWidget {
                     ...List.generate(
                       branches.length,
                       (index) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _branchCard(
-                          branches[index],
-                          docs[index].data()['isActive'] == true,
+                        padding: const EdgeInsets.only(
+                          bottom: 10,
+                        ),
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    CafeReviewsScreen(
+                                  branch: branches[index],
+                                ),
+                              ),
+                            );
+                          },
+                          child: _branchCard(
+                            branches[index],
+                            docs[index].data()['isActive'] ==
+                                true,
+                          ),
                         ),
                       ),
                     ),
@@ -198,6 +257,8 @@ class OwnerDashboard extends StatelessWidget {
     );
   }
 
+  // SECTION TITLE
+
   Widget _sectionTitle(String title) {
     return Text(
       title,
@@ -209,6 +270,8 @@ class OwnerDashboard extends StatelessWidget {
     );
   }
 
+  // GRADIENT SUMMARY CARD
+
   Widget _summaryCard(int branchCount) {
     return Container(
       width: double.infinity,
@@ -217,7 +280,11 @@ class OwnerDashboard extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.bottomLeft,
           end: Alignment.topRight,
-          colors: [Color(0xFF142D35), AppColors.primary, AppColors.secondary],
+          colors: [
+            Color(0xFF142D35),
+            AppColors.primary,
+            AppColors.secondary,
+          ],
         ),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
@@ -236,8 +303,12 @@ class OwnerDashboard extends StatelessWidget {
             children: [
               const Text(
                 'Your café branches',
-                style: TextStyle(color: Colors.white, fontSize: 13),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                ),
               ),
+
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -268,14 +339,23 @@ class OwnerDashboard extends StatelessWidget {
 
           const Text(
             'Across all locations',
-            style: TextStyle(fontSize: 11, color: Color(0xFFD9E6E9)),
+            style: TextStyle(
+              fontSize: 11,
+              color: Color(0xFFD9E6E9),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _statCard(String title, String value, IconData icon) {
+  // REUSABLE STATISTICS CARD
+
+  Widget _statCard(
+    String title,
+    String value,
+    IconData icon,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -293,7 +373,11 @@ class OwnerDashboard extends StatelessWidget {
               color: AppColors.lightAccent,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 21, color: AppColors.primary),
+            child: Icon(
+              icon,
+              size: 21,
+              color: AppColors.primary,
+            ),
           ),
 
           const SizedBox(height: 12),
@@ -321,6 +405,8 @@ class OwnerDashboard extends StatelessWidget {
     );
   }
 
+  // QUICK ACTION CARD
+
   Widget _actionCard({
     required IconData icon,
     required String title,
@@ -331,7 +417,9 @@ class OwnerDashboard extends StatelessWidget {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: AppColors.border),
+        side: const BorderSide(
+          color: AppColors.border,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -347,14 +435,18 @@ class OwnerDashboard extends StatelessWidget {
                   color: AppColors.lightAccent,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: AppColors.primary),
+                child: Icon(
+                  icon,
+                  color: AppColors.primary,
+                ),
               ),
 
               const SizedBox(width: 12),
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
@@ -378,13 +470,18 @@ class OwnerDashboard extends StatelessWidget {
                 ),
               ),
 
-              const Icon(Icons.chevron_right, color: AppColors.primary),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.primary,
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  // BRANCH CARD
 
   Widget _branchCard(Branch branch, bool isActive) {
     return Container(
@@ -426,7 +523,9 @@ class OwnerDashboard extends StatelessWidget {
                 const SizedBox(height: 4),
 
                 Text(
-                  branch.branchName.isEmpty ? branch.area : branch.branchName,
+                  branch.branchName.isEmpty
+                      ? branch.area
+                      : branch.branchName,
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.secondaryText,
@@ -437,7 +536,10 @@ class OwnerDashboard extends StatelessWidget {
           ),
 
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
             decoration: BoxDecoration(
               color: AppColors.lightAccent,
               borderRadius: BorderRadius.circular(8),
@@ -447,7 +549,9 @@ class OwnerDashboard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w500,
-                color: isActive ? AppColors.primary : AppColors.secondaryText,
+                color: isActive
+                    ? AppColors.primary
+                    : AppColors.secondaryText,
               ),
             ),
           ),
@@ -455,6 +559,8 @@ class OwnerDashboard extends StatelessWidget {
       ),
     );
   }
+
+  // EMPTY BRANCH STATE
 
   Widget _emptyBranches() {
     return Container(
@@ -466,7 +572,11 @@ class OwnerDashboard extends StatelessWidget {
       ),
       child: const Column(
         children: [
-          Icon(Icons.storefront_outlined, size: 32, color: AppColors.secondary),
+          Icon(
+            Icons.storefront_outlined,
+            size: 32,
+            color: AppColors.secondary,
+          ),
 
           SizedBox(height: 12),
 
@@ -483,7 +593,10 @@ class OwnerDashboard extends StatelessWidget {
           Text(
             'Your café branches will appear here once added.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppColors.secondaryText),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText,
+            ),
           ),
         ],
       ),
