@@ -7,6 +7,7 @@ import '../../auth_profiles/controllers/auth_controller.dart';
 import '../../auth_profiles/models/branch.dart';
 import '../../image_helper.dart';
 import 'cafe_reviews_screen.dart';
+import '../widgets/cafe_rating.dart';
 
 class CustomerDashboard extends StatefulWidget {
   final VoidCallback onExplore;
@@ -314,6 +315,11 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                     color: AppColors.primary,
                   ),
                 ),
+                const SizedBox(height: 6),
+
+CafeRating(
+  branchId: branch.id,
+),
 
                 const SizedBox(height: 6),
 
