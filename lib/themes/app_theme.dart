@@ -59,6 +59,28 @@ appBarTheme: const AppBarTheme(
       ),
     ),
 
+    outlinedButtonTheme: OutlinedButtonThemeData(
+  style: OutlinedButton.styleFrom(
+    foregroundColor: AppColors.primary,
+    side: const BorderSide(
+      color: AppColors.primary,
+      width: 1,
+    ),
+    minimumSize: const Size(0, 44),
+    padding: const EdgeInsets.symmetric(
+      horizontal: 20,
+      vertical: 12,
+    ),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    ),
+    textStyle: const TextStyle(
+      fontWeight: FontWeight.w500,
+      fontSize: 14,
+    ),
+  ),
+),
+
     // Text Fields
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
