@@ -92,4 +92,27 @@ class ReviewService {
   ) {
     return watchReviews(branchId).map(calculateSummary);
   }
+
+  Future<double?> getOwnerAverageRating(
+  List<String> branchIds,
+) async {
+  double total = 0;
+  int count = 0;
+
+  for (final branchId in branchIds) {
+    final snapshot = await _reviews(branchId).get();
+
+    for (final doc in snapshot.docs) {
+      final review = CafeReview.fromMap(
+        doc.id,
+        doc.data(),
+      );
+
+      total += review.overallRating;
+      count++;
+    }
+  }
+
+  return count == 0 ? null : total / count;
+}
 }
