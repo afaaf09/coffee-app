@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -7,18 +6,15 @@ import '../../themes/app_colors.dart';
 import '../../auth_profiles/controllers/auth_controller.dart';
 import '../../auth_profiles/models/branch.dart';
 import '../../image_helper.dart';
+import 'cafe_reviews_screen.dart';
 
 class CustomerDashboard extends StatefulWidget {
   final VoidCallback onExplore;
 
-  const CustomerDashboard({
-    super.key,
-    required this.onExplore,
-  });
+  const CustomerDashboard({super.key, required this.onExplore});
 
   @override
-  State<CustomerDashboard> createState() =>
-      _CustomerDashboardState();
+  State<CustomerDashboard> createState() => _CustomerDashboardState();
 }
 
 class _CustomerDashboardState extends State<CustomerDashboard> {
@@ -84,10 +80,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               borderRadius: BorderRadius.circular(14),
               onTap: widget.onExplore,
               child: const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 child: Row(
                   children: [
                     Icon(
@@ -105,10 +98,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                         ),
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      color: AppColors.primary,
-                    ),
+                    Icon(Icons.chevron_right, color: AppColors.primary),
                   ],
                 ),
               ),
@@ -162,9 +152,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               if (!snapshot.hasData) {
                 return const SizedBox(
                   height: 180,
-                  child: Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: Center(child: CircularProgressIndicator()),
                 );
               }
 
@@ -187,10 +175,21 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: filtered.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: 14),
+                  separatorBuilder: (_, _) => const SizedBox(width: 14),
                   itemBuilder: (context, index) {
-                    return _cafeCard(filtered[index]);
+                    final branch = filtered[index];
+
+                    return GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CafeReviewsScreen(branch: branch),
+                          ),
+                        );
+                      },
+                      child: _cafeCard(branch),
+                    );
                   },
                 ),
               );
@@ -243,17 +242,13 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               width: 58,
               height: 58,
               decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.primary
-                    : AppColors.lightAccent,
+                color: isSelected ? AppColors.primary : AppColors.lightAccent,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(
                 icon,
                 size: 26,
-                color: isSelected
-                    ? Colors.white
-                    : AppColors.primary,
+                color: isSelected ? Colors.white : AppColors.primary,
               ),
             ),
             const SizedBox(height: 8),
@@ -261,12 +256,8 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
               label,
               style: TextStyle(
                 fontSize: 11,
-                color: isSelected
-                    ? AppColors.primary
-                    : AppColors.secondaryText,
-                fontWeight: isSelected
-                    ? FontWeight.w600
-                    : FontWeight.w400,
+                color: isSelected ? AppColors.primary : AppColors.secondaryText,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
           ],
@@ -336,9 +327,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        branch.area.isEmpty
-                            ? branch.branchName
-                            : branch.area,
+                        branch.area.isEmpty ? branch.branchName : branch.area,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -394,11 +383,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
   }
 
   // Loading failure and empty-state message
-  Widget _messageCard(
-    IconData icon,
-    String title,
-    String subtitle,
-  ) {
+  Widget _messageCard(IconData icon, String title, String subtitle) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
@@ -464,10 +449,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
           const Text(
             'Find a café you love and reserve your next visit.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.secondaryText,
-            ),
+            style: TextStyle(fontSize: 12, color: AppColors.secondaryText),
           ),
 
           const SizedBox(height: 16),
