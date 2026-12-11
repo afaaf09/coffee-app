@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../auth_profiles/controllers/auth_controller.dart';
 import '../widgets/app_navigation_bar.dart';
+import '../screens/owner_dashboard.dart';
 
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
@@ -14,12 +15,23 @@ class OwnerShell extends StatefulWidget {
 class _OwnerShellState extends State<OwnerShell> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = const [
-    Center(child: Text('Overview')),
-    Center(child: Text('Manage Bookings')),
-    Center(child: Text('Analytics')),
-    Center(child: Text('Profile')),
-  ];
+List<Widget> get _pages => [
+  OwnerDashboard(
+    onBookings: () {
+      setState(() {
+        _selectedIndex = 1;
+      });
+    },
+    onAnalytics: () {
+      setState(() {
+        _selectedIndex = 2;
+      });
+    },
+  ),
+  const Center(child: Text('Manage Bookings')),
+  const Center(child: Text('Analytics')),
+  const Center(child: Text('Profile')),
+];
 
   final List<String> _titles = const [
     'Cafévia',
