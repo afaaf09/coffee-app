@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'auth_profiles/controllers/auth_controller.dart';
 import 'auth_profiles/auth_gate.dart';
+import "themes/app_theme.dart";
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,8 +22,9 @@ class CoffeeApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthController()),
       ],
       child: MaterialApp(
-        title: 'Coffee App',
-        theme: ThemeData(colorSchemeSeed: const Color(0xFF6F4E37), useMaterial3: true),
+        title: 'Cafévia',
+        theme: AppTheme.lightTheme, 
+        debugShowCheckedModeBanner: false,
         home: const AuthGate(),
       ),
     );
