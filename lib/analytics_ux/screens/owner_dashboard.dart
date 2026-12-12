@@ -8,6 +8,8 @@ import '../../auth_profiles/controllers/auth_controller.dart';
 import '../../auth_profiles/models/branch.dart';
 import '../services/review_service.dart';
 import 'cafe_reviews_screen.dart';
+//manage services
+import '../../services_passes/screens/manage_cafe_services_screen.dart';
 
 class OwnerDashboard extends StatelessWidget {
   final VoidCallback onBookings;
@@ -209,6 +211,28 @@ class OwnerDashboard extends StatelessWidget {
                     subtitle: 'Track your café\'s performance',
                     onTap: onAnalytics,
                   ),
+                  
+const SizedBox(height: 10),
+
+
+const SizedBox(height: 10),
+
+_actionCard(
+  icon: Icons.settings_outlined,
+  title: 'Manage cafe services',
+  subtitle: 'Add or update prices and amenities',
+  onTap: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            const ManageCafeServicesScreen(),
+      ),
+    );
+  },
+),
+
+
 
                   const SizedBox(height: 28),
 
