@@ -4,17 +4,17 @@ import '/themes/app_colors.dart';
 import '/themes/app_theme.dart';
 
 void main() {
-  runApp(const DineNDashApp());
+  runApp(const Cafevia());
 }
 
-class DineNDashApp extends StatelessWidget {
-  const DineNDashApp({super.key});
+class Cafevia extends StatelessWidget {
+  const Cafevia({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: "Dine 'n Dash",
+      title: "Cafévia",
       theme: AppTheme.lightTheme,
       home: const BookingHome(),
     );
@@ -155,7 +155,7 @@ class ExploreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Dine 'n Dash"),
+        title: const Text("Cafévia"),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
