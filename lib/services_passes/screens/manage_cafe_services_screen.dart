@@ -1,13 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import '../../auth_profiles/controllers/auth_controller.dart';
 import '../../auth_profiles/models/branch.dart';
 import '../../themes/app_colors.dart';
 
-/// Manages the comparison details stored on a branch created in Owner Profile.
-/// The branch itself is never created or deleted by this screen.
+/// DEMO ONLY: Local in-memory cafe services preview.
+/// Uses the real Branch model and AppColors, but NEVER accesses Firebase.
+/// Demo edits reset when the application restarts.
 class ManageCafeServicesScreen extends StatefulWidget {
   const ManageCafeServicesScreen({super.key});
 
@@ -17,6 +15,28 @@ class ManageCafeServicesScreen extends StatefulWidget {
 }
 
 class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
+  // Only for the UI preview. These are NOT Firebase documents.
+  final Map<String, Map<String, dynamic>> _demoBranches = {
+    'demo-seef': {
+      ...Branch(
+        id: 'demo-seef', ownerId: 'demo-owner',
+        cafeName: 'Cafévia Demo', branchName: 'Seef Branch', area: 'Seef',
+        espressoPrice: 1.200, spanishLattePrice: 2.000, v60Price: 2.500,
+        wifiTier: 'fast', outlets: 'many', noiseLevel: 'quiet',
+        seatingComfort: 4, parking: true,
+        outdoorSeating: true, studyFriendly: true,
+      ).toMap(),
+      'servicesConfigured': true,
+    },
+    'demo-adliya': {
+      ...Branch(
+        id: 'demo-adliya', ownerId: 'demo-owner',
+        cafeName: 'Cafévia Demo', branchName: 'Adliya Branch', area: 'Adliya',
+      ).toMap(),
+      'servicesConfigured': false,
+    },
+  };
+
   final _formKey = GlobalKey<FormState>();
   final _espresso = TextEditingController();
   final _latte = TextEditingController();
@@ -24,7 +44,7 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
 
   String? _branchId;
   String? _editing; // 'all', 'prices', 'study', or 'amenities'
-  bool _busy = false;
+  final bool _busy = false; // No asynchronous writes in this preview.
 
   String _wifi = 'basic';
   String _outlets = 'none';
@@ -58,22 +78,8 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
     super.dispose();
   }
 
-  // New branches have no explicit flag. Also recognize services created with
-  // older versions of the app so they do not disappear on upgrade.
-  bool _hasServices(Map<String, dynamic> data) {
-    if (data['servicesConfigured'] == true) return true;
-    if (data['servicesConfigured'] == false) return false;
-    final prices = data['prices'];
-    if (prices is Map && prices.values.any(
-        (value) => value is num && value > 0)) return true;
-    return data['wifiTier'] != null ||
-        data['outlets'] != null ||
-        data['noiseLevel'] != null ||
-        data['seatingComfort'] != null ||
-        data['parking'] != null ||
-        data['outdoorSeating'] != null ||
-        data['studyFriendly'] != null;
-  }
+  bool _hasServices(Map<String, dynamic> data) =>
+      data['servicesConfigured'] == true;
 
   void _beginEdit(String section, Branch branch) {
     _espresso.text = branch.espressoPrice.toStringAsFixed(3);
@@ -102,75 +108,50 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
     return null;
   }
 
-  Future<void> _save(String id, String ownerId, bool wasConfigured) async {
+  void _save(String id, bool wasConfigured) {
     if (_editing == null || _busy) return;
-    if (_editing == 'all' || _editing == 'prices') {
-      if (!_formKey.currentState!.validate()) return;
-    }
-    final changes = <String, dynamic>{};
-    if (_editing == 'all' || _editing == 'prices') {
-      final espresso = double.parse(_espresso.text.trim());
-      final latte = double.parse(_latte.text.trim());
-      final v60 = double.parse(_v60.text.trim());
-      changes.addAll({
-        'prices.espresso': espresso,
-        'prices.spanishLatte': latte,
-        'prices.v60': v60,
-        'avgDrinkPrice': (espresso + latte + v60) / 3,
-      });
-    }
-    if (_editing == 'all' || _editing == 'study') {
-      changes.addAll({
-        'wifiTier': _wifi,
-        'outlets': _outlets,
-        'noiseLevel': _noise,
-        'seatingComfort': _comfort,
-      });
-    }
-    if (_editing == 'all' || _editing == 'amenities') {
-      changes.addAll({
-        'parking': _parking,
-        'outdoorSeating': _outdoor,
-        'studyFriendly': _studyFriendly,
-      });
-    }
-    changes['servicesConfigured'] = true;
-
-    setState(() => _busy = true);
-    try {
-      final ref = FirebaseFirestore.instance.collection('branches').doc(id);
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        final fresh = await transaction.get(ref);
-        if (!fresh.exists || fresh.data()?['ownerId'] != ownerId) {
-          throw StateError('You cannot edit this branch.');
-        }
-        transaction.update(ref, changes);
-      });
-      if (!mounted) return;
-      setState(() => _editing = null);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(wasConfigured
-            ? 'Cafe services updated successfully.'
-            : 'Cafe services added successfully.'),
-      ));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save services: $e')));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if ((_editing == 'all' || _editing == 'prices') &&
+        !_formKey.currentState!.validate()) return;
+    final data = _demoBranches[id]!;
+    setState(() {
+      if (_editing == 'all' || _editing == 'prices') {
+        final espresso = double.parse(_espresso.text.trim());
+        final latte = double.parse(_latte.text.trim());
+        final v60 = double.parse(_v60.text.trim());
+        data['prices'] = <String, dynamic>{
+          'espresso': espresso, 'spanishLatte': latte, 'v60': v60,
+        };
+        data['avgDrinkPrice'] = (espresso + latte + v60) / 3;
+      }
+      if (_editing == 'all' || _editing == 'study') {
+        data['wifiTier'] = _wifi;
+        data['outlets'] = _outlets;
+        data['noiseLevel'] = _noise;
+        data['seatingComfort'] = _comfort;
+      }
+      if (_editing == 'all' || _editing == 'amenities') {
+        data['parking'] = _parking;
+        data['outdoorSeating'] = _outdoor;
+        data['studyFriendly'] = _studyFriendly;
+      }
+      data['servicesConfigured'] = true;
+      _editing = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(wasConfigured
+          ? 'Demo services updated (not saved to Firebase).'
+          : 'Demo services added (not saved to Firebase).'),
+    ));
   }
 
-  Future<void> _removeServices(String id, String ownerId) async {
+  Future<void> _removeServices(String id) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Remove cafe services?'),
         content: const Text(
-          'This removes drink prices, study details and amenities from this '
-          'branch. The cafe and its bookings will NOT be deleted. '
-          'Customers may no longer have complete comparison details.'),
+          'This removes the sample services for this branch only. '
+          'No real Firebase data will be changed.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -183,90 +164,60 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted || _busy) return;
-    setState(() => _busy = true);
-    try {
-      final ref = FirebaseFirestore.instance.collection('branches').doc(id);
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        final fresh = await transaction.get(ref);
-        if (!fresh.exists || fresh.data()?['ownerId'] != ownerId) {
-          throw StateError('You cannot edit this branch.');
-        }
-        transaction.update(ref, {
-          'servicesConfigured': false,
-          'prices': FieldValue.delete(),
-          'avgDrinkPrice': FieldValue.delete(),
-          'wifiTier': FieldValue.delete(),
-          'outlets': FieldValue.delete(),
-          'noiseLevel': FieldValue.delete(),
-          'seatingComfort': FieldValue.delete(),
-          'parking': FieldValue.delete(),
-          'outdoorSeating': FieldValue.delete(),
-          'studyFriendly': FieldValue.delete(),
-        });
-      });
-      if (!mounted) return;
-      setState(() => _editing = null);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Services removed. The cafe branch was kept.'),
-      ));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not remove services: $e')));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      final data = _demoBranches[id]!;
+      data['servicesConfigured'] = false;
+      data['prices'] = <String, dynamic>{
+        'espresso': 0.0, 'spanishLatte': 0.0, 'v60': 0.0,
+      };
+      data['avgDrinkPrice'] = 0.0;
+      data['wifiTier'] = 'basic';
+      data['outlets'] = 'none';
+      data['noiseLevel'] = 'moderate';
+      data['seatingComfort'] = 3;
+      data['parking'] = false;
+      data['outdoorSeating'] = false;
+      data['studyFriendly'] = false;
+      _editing = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Demo services removed (not saved to Firebase).'),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final owner = context.watch<AuthController>().user;
-    if (owner == null || owner.role != 'owner') {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Manage Cafe Services')),
-        body: const Center(child: Text('Sign in as a cafe owner to manage services.')),
-      );
-    }
+    final ids = _demoBranches.keys.toList();
+    final selected = _branchId != null && _demoBranches.containsKey(_branchId)
+        ? _branchId!
+        : ids.first;
+    final data = _demoBranches[selected]!;
+    final branch = Branch.fromMap(selected, data);
+    final configured = _hasServices(data);
+    final editingPrices = _editing == 'prices' || _editing == 'all';
+    final editingStudy = _editing == 'study' || _editing == 'all';
+    final editingAmenities = _editing == 'amenities' || _editing == 'all';
+
     return Scaffold(
       appBar: AppBar(title: const Text('Manage Cafe Services')),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('branches')
-            .where('ownerId', isEqualTo: owner.id).snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('Unable to load branches. Check Firestore permissions.'),
-            ));
-          }
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final docs = snapshot.data!.docs;
-          if (docs.isEmpty) {
-            return const Center(child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'You do not have a cafe branch yet. Create one from your Owner Profile first.',
-                textAlign: TextAlign.center,
-              ),
-            ));
-          }
-          final selected = docs.any((doc) => doc.id == _branchId)
-              ? _branchId! : docs.first.id;
-          final document = docs.firstWhere((doc) => doc.id == selected);
-          final branch = Branch.fromMap(document.id, document.data());
-          final configured = _hasServices(document.data());
-          final editingPrices = _editing == 'prices' || _editing == 'all';
-          final editingStudy = _editing == 'study' || _editing == 'all';
-          final editingAmenities = _editing == 'amenities' || _editing == 'all';
-
-          return Form(
+      body: Form(
             key: _formKey,
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: AppColors.lightAccent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'DEMO PREVIEW — sample branches only. Changes are temporary and do not update Firebase.',
+                    style: TextStyle(fontSize: 11, color: AppColors.primary),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 const Text('Your Cafe Services', style: TextStyle(
                   fontSize: 22, fontWeight: FontWeight.w600,
                   color: AppColors.primary,
@@ -284,8 +235,8 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
                   key: ValueKey(selected),
                   initialValue: selected,
                   isExpanded: true,
-                  items: docs.map((doc) {
-                    final b = Branch.fromMap(doc.id, doc.data());
+                  items: ids.map((id) {
+                    final b = Branch.fromMap(id, _demoBranches[id]!);
                     return DropdownMenuItem(
                       value: b.id,
                       child: Text(
@@ -376,7 +327,7 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
                     )),
                     const SizedBox(height: 6),
                     TextButton.icon(
-                      onPressed: _busy ? null : () => _removeServices(branch.id, owner.id),
+                      onPressed: _busy ? null : () => _removeServices(branch.id),
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Remove Services'),
                     ),
@@ -384,7 +335,7 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
                   if (_editing != null) ...[
                     SizedBox(width: double.infinity, child: ElevatedButton.icon(
                       onPressed: _busy
-                          ? null : () => _save(branch.id, owner.id, configured),
+                          ? null : () => _save(branch.id, configured),
                       icon: const Icon(Icons.save_outlined),
                       label: Text(_busy ? 'Saving...' : 'Save Services'),
                     )),
@@ -397,9 +348,7 @@ class _ManageCafeServicesScreenState extends State<ManageCafeServicesScreen> {
                 const SizedBox(height: 20),
               ],
             ),
-          );
-        },
-      ),
+          ),
     );
   }
 
