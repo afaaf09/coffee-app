@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:itcs444_coffee_app/analytics_ux/screens/owner_analytics_screen.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth_profiles/controllers/auth_controller.dart';
@@ -33,7 +34,7 @@ List<Widget> get _pages => [
     ),
   ),
   const Center(child: Text('Manage Bookings')),
-  const Center(child: Text('Analytics')),
+  const OwnerAnalyticsScreen(),
   const ProfileScreen(),
 ];
 
