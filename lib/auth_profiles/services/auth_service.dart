@@ -1,16 +1,19 @@
+//Step 1: Import the necessary packages for Firebase Authentication and Firestore, as well as the AppUser model.
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:itcs444_coffee_app/auth_profiles/models/app_user.dart';
-
+//Step 2: Define the AuthService class that will handle authentication and user profile management.
 class AuthService {
+  //Step 3: Create instances of FirebaseAuth and FirebaseFirestore to interact with Firebase services.
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
 
+//Step 4: Define a getter to retrieve the current user's UID, if available.
   String? get currentUid => _auth.currentUser?.uid;
-
 
   Stream<String?> uidChanges() => _auth.authStateChanges().map((u) => u?.uid);
 
+//Step 5: Implement the register method to create a new user with email and password, and store their profile in Firestore.
   Future<void> register({
     required String name,
     required String email,
@@ -42,7 +45,7 @@ class AuthService {
     if (!doc.exists) return null;
     return AppUser.fromMap(doc.id, doc.data()!);
   }
-
+//Step 6: Implement a private method to map FirebaseAuthException codes to user-friendly error messages.
   String _message(FirebaseAuthException e) {
     switch (e.code) {
       case 'email-already-in-use':
