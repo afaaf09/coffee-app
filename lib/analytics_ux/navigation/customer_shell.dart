@@ -29,7 +29,7 @@ class _CustomerShellState extends State<CustomerShell> {
       },
     ),
   ),
-  ExploreScreen(onBook: (Cafe p1) {  },),
+  const ExploreScreen(),
   const CompareScreen(),
   const BookingHome(),
   const ProfileScreen(),
