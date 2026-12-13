@@ -35,4 +35,3 @@ class CoffeeApp extends StatelessWidget {
     );
   }
 }
-
