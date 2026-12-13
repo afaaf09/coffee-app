@@ -5,6 +5,7 @@ import 'package:itcs444_coffee_app/auth_profiles/models/branch.dart';
 // Reads and writes user profiles and café branches in Firestore.
 // Photos are stored as Base64 strings inside the documents (see ImageHelper),
 // so we check the size before saving: Firestore documents are limited to 1 MB.
+// Add the 
 class ProfileService {
   final _db = FirebaseFirestore.instance;
   static const _maxPhotoBytes = 900 * 1024;
