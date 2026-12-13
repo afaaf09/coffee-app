@@ -4,7 +4,7 @@ class Branch {
   final String ownerId;
   final String cafeName;
   final String branchName;
-  final String area; 
+  final String area;
   final int seatingCapacity;
   final Map<String, dynamic> openingHours; // {mon: {open, close, closed}, ...}
   final String wifiTier; // basic, fast, very_fast
@@ -15,6 +15,7 @@ class Branch {
   final bool outdoorSeating;
   final bool studyFriendly;
   final bool openLate;
+  final bool isActive; // only active branches are shown to customers
   final List<String> categoryTags;
   final double espressoPrice; // BHD
   final double spanishLattePrice;
@@ -40,6 +41,7 @@ class Branch {
     this.outdoorSeating = false,
     this.studyFriendly = false,
     this.openLate = false,
+    this.isActive = true,
     this.categoryTags = const [],
     this.espressoPrice = 0,
     this.spanishLattePrice = 0,
@@ -49,7 +51,26 @@ class Branch {
     this.ratingSummary = const {},
   });
 
-  double get avgDrinkPrice => (espressoPrice + spanishLattePrice + v60Price) / 3;
+  // Average of the prices that are set, so a missing price (0) does not pull it down.
+  double get avgDrinkPrice {
+    final set = [espressoPrice, spanishLattePrice, v60Price].where((p) => p > 0);
+    if (set.isEmpty) return 0;
+    return set.reduce((a, b) => a + b) / set.length;
+  }
+
+  // How complete the branch profile is, from 0 to 100. Owners see this on their profile.
+  int get completion {
+    final checks = [
+      cafeName.isNotEmpty,
+      area.isNotEmpty,
+      seatingCapacity > 0,
+      openingHours.isNotEmpty,
+      espressoPrice > 0 && spanishLattePrice > 0 && v60Price > 0,
+      photoUrls.isNotEmpty,
+      menuPhotoUrls.isNotEmpty,
+    ];
+    return (checks.where((c) => c).length * 100 / checks.length).round();
+  }
 
   factory Branch.fromMap(String id, Map<String, dynamic> m) {
     final prices = Map<String, dynamic>.from(m['prices'] ?? {});
@@ -70,6 +91,7 @@ class Branch {
       outdoorSeating: m['outdoorSeating'] ?? false,
       studyFriendly: m['studyFriendly'] ?? false,
       openLate: m['openLate'] ?? false,
+      isActive: m['isActive'] ?? true,
       categoryTags: List<String>.from(m['categoryTags'] ?? []),
       espressoPrice: (prices['espresso'] ?? 0).toDouble(),
       spanishLattePrice: (prices['spanishLatte'] ?? 0).toDouble(),
@@ -96,6 +118,7 @@ class Branch {
         'outdoorSeating': outdoorSeating,
         'studyFriendly': studyFriendly,
         'openLate': openLate,
+        'isActive': isActive,
         'categoryTags': categoryTags,
         'prices': {
           'espresso': espressoPrice,

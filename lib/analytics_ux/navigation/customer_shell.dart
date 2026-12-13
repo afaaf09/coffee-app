@@ -1,10 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:itcs444_coffee_app/comparison_search/screens/compare_screen.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:itcs444_coffee_app/booking_calendar/booking.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth_profiles/controllers/auth_controller.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../screens/customer_dashboard.dart';
 import '../widgets/fade_slide_animation.dart';
+import '../../auth_profiles/screens/profile_screen.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -26,14 +29,16 @@ class _CustomerShellState extends State<CustomerShell> {
       },
     ),
   ),
-  const Center(child: Text('Explore')),
-  const Center(child: Text('My Bookings')),
-  const Center(child: Text('Profile')),
+  ExploreScreen(onBook: (Cafe p1) {  },),
+  const CompareScreen(),
+  const BookingHome(),
+  const ProfileScreen(),
 ];
 
   final List<String> _titles = const [
     'Cafévia',
     'Explore',
+    'Compare',
     'My Bookings',
     'Profile',
   ];
@@ -78,6 +83,11 @@ class _CustomerShellState extends State<CustomerShell> {
             activeIcon: Icon(Icons.explore),
             label: 'Explore',
           ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.compare_arrows_outlined),
+            activeIcon: Icon(Icons.compare_arrows),
+            label: 'Compare',
+            ),
           BottomNavigationBarItem(
             icon: Icon(Icons.calendar_today_outlined),
             activeIcon: Icon(Icons.calendar_today),
