@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../auth_profiles/controllers/auth_controller.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../screens/customer_dashboard.dart';
+import '../../auth_profiles/screens/explore_cafe_screen.dart';
 import '../widgets/fade_slide_animation.dart';
 import '../../auth_profiles/screens/profile_screen.dart';
 
@@ -29,7 +30,7 @@ class _CustomerShellState extends State<CustomerShell> {
       },
     ),
   ),
-  ExploreScreen(onBook: (Cafe p1) {  },),
+  const ExploreCafeScreen(),
   const CompareScreen(),
   const BookingHome(),
   const ProfileScreen(),
