@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:itcs444_coffee_app/booking_calendar/booking.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth_profiles/controllers/auth_controller.dart';
@@ -27,8 +28,8 @@ class _CustomerShellState extends State<CustomerShell> {
       },
     ),
   ),
-  const Center(child: Text('Explore')),
-  const Center(child: Text('My Bookings')),
+  ExploreScreen(onBook: (Cafe p1) {  },),
+  const BookingHome(),
   const ProfileScreen(),
 ];
 
