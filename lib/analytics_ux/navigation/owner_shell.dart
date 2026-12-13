@@ -5,6 +5,7 @@ import '../../auth_profiles/controllers/auth_controller.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../screens/owner_dashboard.dart';
 import '../widgets/fade_slide_animation.dart';
+import '../../auth_profiles/screens/profile_screen.dart';
 
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
@@ -33,7 +34,7 @@ List<Widget> get _pages => [
   ),
   const Center(child: Text('Manage Bookings')),
   const Center(child: Text('Analytics')),
-  const Center(child: Text('Profile')),
+  const ProfileScreen(),
 ];
 
   final List<String> _titles = const [

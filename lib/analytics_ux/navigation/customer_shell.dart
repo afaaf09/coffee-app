@@ -5,6 +5,7 @@ import '../../auth_profiles/controllers/auth_controller.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../screens/customer_dashboard.dart';
 import '../widgets/fade_slide_animation.dart';
+import '../../auth_profiles/screens/profile_screen.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
@@ -28,7 +29,7 @@ class _CustomerShellState extends State<CustomerShell> {
   ),
   const Center(child: Text('Explore')),
   const Center(child: Text('My Bookings')),
-  const Center(child: Text('Profile')),
+  const ProfileScreen(),
 ];
 
   final List<String> _titles = const [

@@ -2,9 +2,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:itcs444_coffee_app/auth_profiles/models/app_user.dart';
 import 'package:itcs444_coffee_app/auth_profiles/services/auth_service.dart';
+import 'package:itcs444_coffee_app/auth_profiles/services/profile_service.dart';
+import 'package:itcs444_coffee_app/auth_profiles/validators.dart';
+
 // Step 1: Define the AuthController class that extends ChangeNotifier to manage authentication state and user profile information.
 class AuthController extends ChangeNotifier {
   final _service = AuthService();
+  final _profiles = ProfileService();
   StreamSubscription<String?>? _sub;
 
   AppUser? user;
@@ -29,6 +33,14 @@ class AuthController extends ChangeNotifier {
     isLoading = false;
     notifyListeners();
   }
+
+  // Clears an old error when the user moves between the login and register screens.
+  void clearError() {
+    if (error == null) return;
+    error = null;
+    notifyListeners();
+  }
+
 // Step 2: Implement the register method to handle user registration, including input validation, calling the AuthService, and updating the state accordingly.
   Future<bool> register({
     required String name,
@@ -36,8 +48,13 @@ class AuthController extends ChangeNotifier {
     required String password,
     required String role,
   }) async {
-    if (name.trim().isEmpty || email.trim().isEmpty || password.isEmpty) {
-      error = 'Please fill in all fields';
+    // The screens validate too, but the controller never trusts its input.
+    final problem = Validators.name(name) ??
+        Validators.email(email) ??
+        Validators.password(password) ??
+        (role == 'customer' || role == 'owner' ? null : 'Please choose an account type');
+    if (problem != null) {
+      error = problem;
       notifyListeners();
       return false;
     }
@@ -59,10 +76,11 @@ class AuthController extends ChangeNotifier {
       return false;
     }
   }
+
 // Step 3: Implement the login method to handle user login, including input validation, calling the AuthService, and updating the state accordingly.
   Future<void> login(String email, String password) async {
-    if (email.trim().isEmpty || password.isEmpty) {
-      error = 'Please enter email and password';
+    if (Validators.email(email) != null || password.isEmpty) {
+      error = Validators.email(email) ?? 'Please enter your password';
       notifyListeners();
       return;
     }
@@ -78,8 +96,34 @@ class AuthController extends ChangeNotifier {
       notifyListeners();
     }
   }
+
 // Step 4: Implement the logout method to handle user logout by calling the AuthService and updating the state accordingly.
   Future<void> logout() => _service.logout();
+
+// Step 5: Password reset. Returns null on success, otherwise an error message.
+  Future<String?> sendPasswordReset(String email) async {
+    final problem = Validators.email(email);
+    if (problem != null) return problem;
+    try {
+      await _service.sendPasswordReset(email.trim());
+      return null;
+    } catch (e) {
+      return e.toString().replaceFirst('Exception: ', '');
+    }
+  }
+
+// Step 6: Save profile changes. Returns null on success, otherwise an error message.
+  Future<String?> updateProfile(AppUser updated) async {
+    if (updated.id != uid) return 'You can only edit your own profile';
+    try {
+      await _profiles.updateUser(updated);
+      user = updated;
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return e.toString().replaceFirst('Exception: ', '');
+    }
+  }
 
   @override
   void dispose() {

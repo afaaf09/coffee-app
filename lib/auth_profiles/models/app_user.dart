@@ -5,9 +5,9 @@ class AppUser {
   final String name;
   final String email;
   final String phone;
-  final String profilePhotoUrl;
-  final String preferredRoast;
-  final String preferredBrewStyle;
+  final String profilePhotoUrl; // Base64 string or http URL (see ImageHelper)
+  final String preferredRoast; // light, medium, dark
+  final String preferredBrewStyle; // espresso, v60, cold_brew, ...
   final List<String> favoriteDrinkPhotos;
 
   AppUser({
@@ -47,4 +47,25 @@ class AppUser {
         'preferredBrewStyle': preferredBrewStyle,
         'favoriteDrinkPhotos': favoriteDrinkPhotos,
       };
+
+//Step 3: copyWith lets the edit screen change some fields. The id, role and email are never edited here.
+  AppUser copyWith({
+    String? name,
+    String? phone,
+    String? profilePhotoUrl,
+    String? preferredRoast,
+    String? preferredBrewStyle,
+    List<String>? favoriteDrinkPhotos,
+  }) =>
+      AppUser(
+        id: id,
+        role: role,
+        email: email,
+        name: name ?? this.name,
+        phone: phone ?? this.phone,
+        profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
+        preferredRoast: preferredRoast ?? this.preferredRoast,
+        preferredBrewStyle: preferredBrewStyle ?? this.preferredBrewStyle,
+        favoriteDrinkPhotos: favoriteDrinkPhotos ?? this.favoriteDrinkPhotos,
+      );
 }

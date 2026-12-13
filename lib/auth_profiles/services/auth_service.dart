@@ -40,6 +40,14 @@ class AuthService {
 
   Future<void> logout() => _auth.signOut();
 
+  Future<void> sendPasswordReset(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      throw Exception(_message(e));
+    }
+  }
+
   Future<AppUser?> getUser(String uid) async {
     final doc = await _db.collection('users').doc(uid).get();
     if (!doc.exists) return null;
@@ -60,6 +68,10 @@ class AuthService {
         return 'Wrong email or password';
       case 'network-request-failed':
         return 'No internet connection';
+      case 'too-many-requests':
+        return 'Too many attempts. Please wait a moment and try again';
+      case 'user-disabled':
+        return 'This account has been disabled';
       default:
         return 'Authentication error: ${e.code}';
     }
