@@ -5,6 +5,7 @@ import 'package:itcs444_coffee_app/auth_profiles/login_screen.dart';
 import '../analytics_ux/navigation/customer_shell.dart';
 import '../analytics_ux/navigation/owner_shell.dart';
 
+// Role-based routing: picks the home screen from the signed-in user's role.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -18,18 +19,25 @@ class AuthGate extends StatelessWidget {
       }
       return const LoginScreen();
     }
-    if (c.role == 'owner') {
-  return const OwnerShell();
-}
-
-if (c.role == 'customer') {
-  return const CustomerShell();
-}
-
-return const Scaffold(
-  body: Center(
-    child: Text('Account role not recognized'),
-  ),
-);
+    switch (c.role) {
+      case 'owner':
+        return const OwnerShell();
+      case 'customer':
+        return const CustomerShell();
+      default:
+        // Never leave the user stuck
+        return Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Account role not recognized'),
+                const SizedBox(height: 12),
+                OutlinedButton(onPressed: c.logout, child: const Text('Sign out')),
+              ],
+            ),
+          ),
+        );
+    }
   }
 }
