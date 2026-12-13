@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:itcs444_coffee_app/comparison_search/screens/compare_screen.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:itcs444_coffee_app/booking_calendar/booking.dart';
 import 'package:provider/provider.dart';
 
@@ -29,6 +30,7 @@ class _CustomerShellState extends State<CustomerShell> {
     ),
   ),
   ExploreScreen(onBook: (Cafe p1) {  },),
+  const CompareScreen(),
   const BookingHome(),
   const ProfileScreen(),
 ];
@@ -36,6 +38,7 @@ class _CustomerShellState extends State<CustomerShell> {
   final List<String> _titles = const [
     'Cafévia',
     'Explore',
+    'Compare',
     'My Bookings',
     'Profile',
   ];
@@ -80,6 +83,11 @@ class _CustomerShellState extends State<CustomerShell> {
             activeIcon: Icon(Icons.explore),
             label: 'Explore',
           ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.compare_arrows_outlined),
+            activeIcon: Icon(Icons.compare_arrows),
+            label: 'Compare',
+            ),
           BottomNavigationBarItem(
             icon: Icon(Icons.calendar_today_outlined),
             activeIcon: Icon(Icons.calendar_today),

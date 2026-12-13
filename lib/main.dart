@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'auth_profiles/controllers/auth_controller.dart';
 import 'auth_profiles/auth_gate.dart';
+import 'comparison_search/controllers/comparison_controller.dart';
 import "themes/app_theme.dart";
 
 void main() async {
@@ -19,7 +20,11 @@ class CoffeeApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthController()),
+      ChangeNotifierProvider(create: (_) => AuthController()),
+      ChangeNotifierProxyProvider<AuthController, ComparisonController>(
+        create: (_) => ComparisonController(),
+        update: (_, auth, comparison) => comparison!..setUser(auth.uid),
+      ),
       ],
       child: MaterialApp(
         title: 'Cafévia',
