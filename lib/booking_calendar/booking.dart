@@ -176,41 +176,53 @@ class ExploreScreen extends StatelessWidget {
   }
 
   Widget bookingNavigationButton(BuildContext context) {
-    return SizedBox(
-      width: 150,
-      height: 48,
-      child: OutlinedButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => MyBookingsScreen(
-                onChanged: () {},
-              ),
+  return SizedBox(
+    width: 48,
+    height: 48,
+    child: OutlinedButton(
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MyBookingsScreen(
+              onChanged: () {},
             ),
-          );
-        },
-        child: const Text("My Bookings"),
+          ),
+        );
+      },
+      style: OutlinedButton.styleFrom(
+        padding: EdgeInsets.zero,
       ),
-    );
-  }
+      child: const Icon(
+        Icons.bookmark_outline,
+        size: 22,
+      ),
+    ),
+  );
+}
 
   Widget calendarNavigationButton(BuildContext context) {
-    return SizedBox(
-      width: 150,
-      height: 48,
-      child: ElevatedButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => WeeklyCalendarScreen(
-                bookings: bookings,
-              ),
+  return SizedBox(
+    width: 48,
+    height: 48,
+    child: ElevatedButton(
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => WeeklyCalendarScreen(
+              bookings: bookings,
             ),
-          );
-        },
-        child: const Text("Weekly Calendar"),
+          ),
+        );
+      },
+      style: ElevatedButton.styleFrom(
+        padding: EdgeInsets.zero,
+      ),
+      child: const Icon(
+        Icons.calendar_month_outlined,
+        size: 22,
+        ),
       ),
     );
   }
