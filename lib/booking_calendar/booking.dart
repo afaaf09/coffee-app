@@ -1,5 +1,5 @@
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '/themes/app_colors.dart';
 import '/themes/app_theme.dart';
 
@@ -78,78 +78,17 @@ const List<Cafe> cafes = [
   ),
 ];
 
-class BookingHome extends StatefulWidget {
+class BookingHome extends StatelessWidget {
   const BookingHome({super.key});
 
   @override
-  State<BookingHome> createState() => _BookingHomeState();
-}
-
-class _BookingHomeState extends State<BookingHome> {
-  int selectedIndex = 0;
-
-  @override
   Widget build(BuildContext context) {
-    final pages = [
-      ExploreScreen(
-        onBook: (cafe) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => BookingScreen(cafe: cafe),
-            ),
-          ).then((_) => setState(() {}));
-        },
-      ),
-      MyBookingsScreen(
-        onChanged: () => setState(() {}),
-      ),
-      WeeklyCalendarScreen(
-        bookings: bookings,
-      ),
-    ];
-
-    return Scaffold(
-      body: IndexedStack(
-        index: selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => selectedIndex = index);
-        },
-        backgroundColor: AppColors.background,
-        indicatorColor: AppColors.lightAccent,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
-            label: "Explore",
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: "My Bookings",
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.date_range_outlined),
-            selectedIcon: Icon(Icons.date_range),
-            label: "Weekly Calendar",
-          ),
-        ],
-      ),
-    );
+    return const ExploreScreen();
   }
 }
 
 class ExploreScreen extends StatelessWidget {
-  final Function(Cafe) onBook;
-
-  const ExploreScreen({
-    super.key,
-    required this.onBook,
-  });
+  const ExploreScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -162,13 +101,51 @@ class ExploreScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Find your next table",
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primaryText,
-              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 650) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "Find your next table",
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaryText,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          bookingNavigationButton(context),
+                          calendarNavigationButton(context),
+                        ],
+                      ),
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        "Find your next table",
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primaryText,
+                        ),
+                      ),
+                    ),
+                    bookingNavigationButton(context),
+                    const SizedBox(width: 8),
+                    calendarNavigationButton(context),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
             const Text(
@@ -182,10 +159,69 @@ class ExploreScreen extends StatelessWidget {
             ...cafes.map(
               (cafe) => CafeCard(
                 cafe: cafe,
-                onBook: () => onBook(cafe),
+                onBook: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => BookingScreen(cafe: cafe),
+                    ),
+                  );
+                },
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget bookingNavigationButton(BuildContext context) {
+  return SizedBox(
+    width: 48,
+    height: 48,
+    child: OutlinedButton(
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MyBookingsScreen(
+              onChanged: () {},
+            ),
+          ),
+        );
+      },
+      style: OutlinedButton.styleFrom(
+        padding: EdgeInsets.zero,
+      ),
+      child: const Icon(
+        Icons.bookmark_outline,
+        size: 22,
+      ),
+    ),
+  );
+}
+
+  Widget calendarNavigationButton(BuildContext context) {
+  return SizedBox(
+    width: 48,
+    height: 48,
+    child: ElevatedButton(
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => WeeklyCalendarScreen(
+              bookings: bookings,
+            ),
+          ),
+        );
+      },
+      style: ElevatedButton.styleFrom(
+        padding: EdgeInsets.zero,
+      ),
+      child: const Icon(
+        Icons.calendar_month_outlined,
+        size: 22,
         ),
       ),
     );

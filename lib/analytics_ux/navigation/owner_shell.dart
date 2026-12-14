@@ -1,13 +1,14 @@
-import 'package:flutter/material.dart';
-import 'package:itcs444_coffee_app/analytics_ux/screens/owner_analytics_screen.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:itcs444_coffee_app/auth_profiles/screens/profile_screen.dart';
+import 'package:itcs444_coffee_app/booking_calendar/booking.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth_profiles/controllers/auth_controller.dart';
 import '../widgets/app_navigation_bar.dart';
 import '../screens/owner_dashboard.dart';
 import '../widgets/fade_slide_animation.dart';
-import '../../auth_profiles/screens/profile_screen.dart';
-
+//analysis 
+import '../screens/owner_analytics_screen.dart';
 class OwnerShell extends StatefulWidget {
   const OwnerShell({super.key});
 
@@ -33,7 +34,7 @@ List<Widget> get _pages => [
       },
     ),
   ),
-  const Center(child: Text('Manage Bookings')),
+  const BookingHome(),
   const OwnerAnalyticsScreen(),
   const ProfileScreen(),
 ];
