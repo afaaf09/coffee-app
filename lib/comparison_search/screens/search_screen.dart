@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:itcs444_coffee_app/analytics_ux/screens/cafe_reviews_screen.dart';
 import 'package:itcs444_coffee_app/auth_profiles/controllers/auth_controller.dart';
 import 'package:itcs444_coffee_app/auth_profiles/models/branch.dart';
 import 'package:itcs444_coffee_app/comparison_search/controllers/comparison_controller.dart';
@@ -9,13 +10,18 @@ import 'package:itcs444_coffee_app/comparison_search/widgets/cafe_card.dart';
 import 'package:itcs444_coffee_app/comparison_search/widgets/filter_sheet.dart';
 import 'package:itcs444_coffee_app/themes/app_colors.dart';
 
-/// Smart search & multi-parameter filtering (customers AND cafe owners).
+/// Smart search & multi-parameter filtering (customers AND café owners).
 ///
-/// Customers can also tick 2–3 cafes and open the comparison.
-/// Pass [onOpenBranch] to open your own branch details page on tap.
+/// Customers can also tick 2–3 cafés to compare and tap ♥ to save favourites.
+/// Tapping a card opens the café's reviews page (Student 5), unless
+/// [onOpenBranch] is given.
 class SearchScreen extends StatefulWidget {
   final void Function(Branch branch)? onOpenBranch;
-  const SearchScreen({super.key, this.onOpenBranch});
+
+  /// True when opened from the Compare screen: "Compare" then goes back to it.
+  final bool returnOnCompare;
+
+  const SearchScreen({super.key, this.onOpenBranch, this.returnOnCompare = false});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -37,12 +43,28 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  void _toggle(ComparisonController c, String id) {
+  void _snack(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  void _toggleCompare(ComparisonController c, String id) {
     final message = c.toggleSelection(id);
-    if (message != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+    if (message != null) _snack(message);
+  }
+
+  Future<void> _toggleFavorite(ComparisonController c, String id) async {
+    final message = await c.toggleFavorite(id);
+    if (message != null && mounted) _snack(message);
+  }
+
+  void _openBranch(Branch b) {
+    if (widget.onOpenBranch != null) {
+      widget.onOpenBranch!(b);
+    } else {
+      Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => CafeReviewsScreen(branch: b)));
     }
   }
 
@@ -64,7 +86,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final results = c.results;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Find Cafes')),
+      appBar: AppBar(title: const Text('Find Cafés')),
       body: Column(children: [
         // Search field + filter button
         Padding(
@@ -74,8 +96,9 @@ class _SearchScreenState extends State<SearchScreen> {
               child: TextField(
                 controller: _search,
                 onChanged: c.setQuery,
+                textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Search by cafe, branch or area',
+                  hintText: 'Search by café, branch or area',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: _search.text.isEmpty
                       ? null
@@ -97,28 +120,34 @@ class _SearchScreenState extends State<SearchScreen> {
           ]),
         ),
         if (c.filters.activeCount > 0)
-          _ActiveFilters(
-            filters: c.filters,
-            onChanged: c.updateFilters,
-          ),
+          _ActiveFilters(filters: c.filters, onChanged: c.updateFilters),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
           child: Row(children: [
             Text(
-              c.isLoading ? 'Loading…' : '${results.length} cafe(s) found',
+              c.isLoading ? 'Loading…' : '${results.length} café(s) found',
               style:
                   const TextStyle(color: AppColors.secondaryText, fontSize: 13),
             ),
             const Spacer(),
-            if (isCustomer)
-              const Text('Tap + to compare',
-                  style: TextStyle(color: AppColors.secondaryText, fontSize: 12)),
+            _SortButton(current: c.filters.sortBy, onSelected: c.setSort),
           ]),
         ),
         Expanded(child: _results(c, results, isCustomer)),
       ]),
       bottomNavigationBar: isCustomer && c.selectedIds.isNotEmpty
-          ? _CompareTray(controller: c)
+          ? _CompareTray(
+              controller: c,
+              onCompare: () {
+                if (widget.returnOnCompare) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) =>
+                          const CompareScreen(openedFromSearch: true)));
+                }
+              },
+            )
           : null,
     );
   }
@@ -143,7 +172,7 @@ class _SearchScreenState extends State<SearchScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.search_off, size: 56, color: AppColors.secondary),
           const SizedBox(height: 10),
-          const Text('No cafes match your search',
+          const Text('No cafés match your search',
               style: TextStyle(color: AppColors.secondaryText)),
           TextButton(
             onPressed: () => _clearAll(c),
@@ -160,14 +189,47 @@ class _SearchScreenState extends State<SearchScreen> {
         final b = results[i];
         return CafeCard(
           branch: b,
+          onTap: () => _openBranch(b),
           showCompareToggle: isCustomer,
           isSelected: c.isSelected(b.id),
-          onCompareToggle: () => _toggle(c, b.id),
-          onTap: widget.onOpenBranch != null
-              ? () => widget.onOpenBranch!(b)
-              : (isCustomer ? () => _toggle(c, b.id) : null),
+          onCompareToggle: () => _toggleCompare(c, b.id),
+          showFavoriteToggle: isCustomer,
+          isFavorite: c.isFavorite(b.id),
+          onFavoriteToggle: () => _toggleFavorite(c, b.id),
         );
       },
+    );
+  }
+}
+
+class _SortButton extends StatelessWidget {
+  final SortOption current;
+  final ValueChanged<SortOption> onSelected;
+  const _SortButton({required this.current, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<SortOption>(
+      tooltip: 'Sort results',
+      initialValue: current,
+      onSelected: onSelected,
+      color: AppColors.background,
+      itemBuilder: (_) => [
+        for (final s in SortOption.values)
+          PopupMenuItem(value: s, child: Text(s.label)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.sort, size: 18, color: AppColors.secondary),
+          const SizedBox(width: 4),
+          Text(current.label,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.secondary)),
+        ]),
+      ),
     );
   }
 }
@@ -233,12 +295,15 @@ class _ActiveFilters extends StatelessWidget {
             _chip(f.area!, () => onChanged(f.copyWith(clearArea: true))),
           if (f.hasPriceFilter)
             _chip(
-              '${f.minPrice.toStringAsFixed(1)}–${f.maxPrice.toStringAsFixed(1)} BHD',
+              '${f.minPrice.toStringAsFixed(1)}–${f.maxPrice.toStringAsFixed(1)} BD',
               () => onChanged(f.copyWith(
                 minPrice: SearchFilters.minPriceLimit,
                 maxPrice: SearchFilters.maxPriceLimit,
               )),
             ),
+          if (f.hasRatingFilter)
+            _chip('★ ${f.minRating.toStringAsFixed(1)}+',
+                () => onChanged(f.copyWith(minRating: 0))),
           if (f.studyFriendlyOnly)
             _chip('Study-friendly',
                 () => onChanged(f.copyWith(studyFriendlyOnly: false))),
@@ -248,10 +313,11 @@ class _ActiveFilters extends StatelessWidget {
   }
 }
 
-/// Bottom bar showing how many cafes are selected for comparison.
+/// Bottom bar showing how many cafés are selected for comparison.
 class _CompareTray extends StatelessWidget {
   final ComparisonController controller;
-  const _CompareTray({required this.controller});
+  final VoidCallback onCompare;
+  const _CompareTray({required this.controller, required this.onCompare});
 
   @override
   Widget build(BuildContext context) {
@@ -275,7 +341,7 @@ class _CompareTray extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: AppColors.primaryText)),
                 Text(
-                  ready ? 'Ready to compare' : 'Select at least 2 cafes',
+                  ready ? 'Ready to compare' : 'Select at least 2 cafés',
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.secondaryText),
                 ),
@@ -290,10 +356,7 @@ class _CompareTray extends StatelessWidget {
           ElevatedButton(
             style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 24)),
-            onPressed: ready
-                ? () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const CompareScreen(openedFromSearch: true)))
-                : null,
+            onPressed: ready ? onCompare : null,
             child: const Text('Compare'),
           ),
         ]),

@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:itcs444_coffee_app/image_helper.dart';
 import 'package:itcs444_coffee_app/themes/app_colors.dart';
 
-/// Shows a branch photo from a URL (http...) or an asset path,
-/// with a coffee-icon placeholder while loading / if it fails.
+
 class BranchPhoto extends StatelessWidget {
   final String url;
   final double? width;
@@ -40,13 +40,12 @@ class BranchPhoto extends StatelessWidget {
             progress == null ? child : placeholder,
       );
     } else {
-      image = Image.asset(
-        url,
-        width: width,
-        height: height,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder,
-      );
+      // Base64 photo saved in Firestore.
+      try {
+        image = ImageHelper.show(url, width: width, height: height);
+      } catch (_) {
+        image = placeholder;
+      }
     }
 
     return ClipRRect(borderRadius: BorderRadius.circular(radius), child: image);

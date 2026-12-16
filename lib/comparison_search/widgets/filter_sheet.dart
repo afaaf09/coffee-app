@@ -19,7 +19,8 @@ Future<SearchFilters?> showFilterSheet(
   );
 }
 
-/// Multi-parameter filters: area, drink price range, study-friendliness.
+/// Multi-parameter filters: area, drink price range, study-friendliness,
+/// minimum customer rating, and sort order.
 class FilterSheet extends StatefulWidget {
   final SearchFilters initial;
   final List<String> areas;
@@ -42,7 +43,7 @@ class _FilterSheetState extends State<FilterSheet> {
             )),
       );
 
-  Widget _areaChip(String label, bool selected, VoidCallback onTap) {
+  Widget _chip(String label, bool selected, VoidCallback onTap) {
     return ChoiceChip(
       label: Text(label),
       selected: selected,
@@ -50,7 +51,9 @@ class _FilterSheetState extends State<FilterSheet> {
       selectedColor: AppColors.primary,
       backgroundColor: AppColors.lightAccent,
       side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       labelStyle: TextStyle(
+        fontSize: 13,
         color: selected ? Colors.white : AppColors.primaryText,
         fontWeight: FontWeight.w500,
       ),
@@ -94,20 +97,28 @@ class _FilterSheetState extends State<FilterSheet> {
               ),
             ]),
 
+            // Sort
+            _label('Sort by'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final s in SortOption.values)
+                _chip(s.label, f.sortBy == s,
+                    () => setState(() => _filters = f.copyWith(sortBy: s))),
+            ]),
+
             // Area
             _label('Area'),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              _areaChip('All areas', f.area == null,
+              _chip('All areas', f.area == null,
                   () => setState(() => _filters = f.copyWith(clearArea: true))),
               for (final a in widget.areas)
-                _areaChip(a, f.area == a,
+                _chip(a, f.area == a,
                     () => setState(() => _filters = f.copyWith(area: a))),
             ]),
 
             // Price range
             _label('Average drink price'),
             Text(
-              '${f.minPrice.toStringAsFixed(1)} – ${f.maxPrice.toStringAsFixed(1)} BHD',
+              '${f.minPrice.toStringAsFixed(1)} – ${f.maxPrice.toStringAsFixed(1)} BD',
               style: const TextStyle(
                   color: AppColors.secondary, fontWeight: FontWeight.w600),
             ),
@@ -124,12 +135,24 @@ class _FilterSheetState extends State<FilterSheet> {
                   f.copyWith(minPrice: v.start, maxPrice: v.end)),
             ),
 
+            // Minimum rating (live from customer reviews)
+            _label('Customer rating'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final r in SearchFilters.ratingSteps)
+                _chip(r == 0 ? 'Any' : '★ ${r.toStringAsFixed(1)}+',
+                    f.minRating == r,
+                    () => setState(() => _filters = f.copyWith(minRating: r))),
+            ]),
+
             // Study-friendliness
+            const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Study-friendly only'),
-              subtitle: const Text('Cafes marked as good for studying',
-                  style: TextStyle(color: AppColors.secondaryText)),
+              title: const Text('Study-friendly only',
+                  style: TextStyle(fontSize: 14, color: AppColors.primary)),
+              subtitle: const Text('Cafés marked as good for studying',
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.secondaryText)),
               value: f.studyFriendlyOnly,
               onChanged: (v) =>
                   setState(() => _filters = f.copyWith(studyFriendlyOnly: v)),
@@ -140,7 +163,8 @@ class _FilterSheetState extends State<FilterSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () => Navigator.pop(context, _filters),
-                child: const Text('Show results'),
+                child: const Text('Show results',
+                    style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ),
           ],

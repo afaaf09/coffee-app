@@ -1,17 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:itcs444_coffee_app/auth_profiles/models/branch.dart';
 import 'package:itcs444_coffee_app/comparison_search/controllers/comparison_controller.dart';
-import 'package:itcs444_coffee_app/comparison_search/models/saved_comparison.dart';
+import 'package:itcs444_coffee_app/comparison_search/screens/saved_lists_screen.dart';
 import 'package:itcs444_coffee_app/comparison_search/screens/search_screen.dart';
 import 'package:itcs444_coffee_app/comparison_search/utils/branch_display.dart';
 import 'package:itcs444_coffee_app/comparison_search/widgets/comparison_matrix.dart';
+import 'package:itcs444_coffee_app/comparison_search/widgets/list_name_dialog.dart';
 import 'package:itcs444_coffee_app/themes/app_colors.dart';
 
-/// Side-by-side comparison of 2–3 cafes + Saved Comparison Lists.
+/// Side-by-side comparison of 2–3 cafés (with live ratings) + saved lists.
 ///
-/// Can be used as a tab in the customer shell (`const CompareScreen()`)
-/// or opened from the search screen.
+/// Works as a tab in the customer shell (`const CompareScreen()`, no app bar
+/// because the shell has one) or as a pushed page (shows its own app bar).
 class CompareScreen extends StatelessWidget {
   final bool openedFromSearch;
   const CompareScreen({super.key, this.openedFromSearch = false});
@@ -20,9 +20,14 @@ class CompareScreen extends StatelessWidget {
     if (openedFromSearch) {
       Navigator.of(context).pop();
     } else {
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => const SearchScreen()));
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => const SearchScreen(returnOnCompare: true)));
     }
+  }
+
+  void _openSavedLists(BuildContext context) {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SavedListsScreen()));
   }
 
   void _snack(BuildContext context, String text) {
@@ -32,36 +37,7 @@ class CompareScreen extends StatelessWidget {
   }
 
   Future<void> _save(BuildContext context, ComparisonController c) async {
-    final formKey = GlobalKey<FormState>();
-    final nameCtrl = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Save comparison'),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: nameCtrl,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'e.g. Exam Study Spots'),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Please enter a name' : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(ctx, nameCtrl.text.trim());
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
+    final name = await askListName(context);
     if (name == null || !context.mounted) return;
     try {
       await c.saveCurrentComparison(name);
@@ -73,98 +49,103 @@ class CompareScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _delete(
-      BuildContext context, ComparisonController c, SavedComparison s) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete list?'),
-        content: Text('"${s.name}" will be removed.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok == true) await c.deleteSavedList(s.id);
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.watch<ComparisonController>();
     final selected = c.selectedBranches;
+    final isPushed = Navigator.of(context).canPop();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Compare Cafes')),
+      appBar: isPushed ? AppBar(title: const Text('Compare Cafés')) : null,
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (selected.length < ComparisonController.minCompare)
-            _EmptyComparison(
-              selectedCount: selected.length,
-              onPick: () => _pickCafes(context),
-            )
-          else ...[
-            // Selected cafes (remove / add more)
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final b in selected)
-                InputChip(
-                  label: Text(b.displayName,
-                      style: const TextStyle(fontSize: 12)),
-                  backgroundColor: AppColors.lightAccent,
-                  side: BorderSide.none,
-                  deleteIconColor: AppColors.primary,
-                  onDeleted: () => c.toggleSelection(b.id),
-                ),
-              if (selected.length < ComparisonController.maxCompare)
-                ActionChip(
-                  avatar: const Icon(Icons.add, size: 16),
-                  label: const Text('Add cafe', style: TextStyle(fontSize: 12)),
-                  onPressed: () => _pickCafes(context),
-                ),
-            ]),
-            const SizedBox(height: 16),
-            ComparisonMatrix(branches: selected),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _save(context, c),
-                icon: const Icon(Icons.bookmark_add_outlined),
-                label: const Text('Save this comparison'),
-              ),
-            ),
-          ],
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: selected.length < ComparisonController.minCompare
+                ? _EmptyComparison(
+                    key: const ValueKey('empty'),
+                    selectedCount: selected.length,
+                    onPick: () => _pickCafes(context),
+                  )
+                : Column(
+                    key: ValueKey(selected.map((b) => b.id).join(',')),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Selected cafés (remove / add more)
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final b in selected)
+                          InputChip(
+                            label: Text(b.displayName,
+                                style: const TextStyle(fontSize: 12)),
+                            backgroundColor: AppColors.lightAccent,
+                            side: BorderSide.none,
+                            deleteIconColor: AppColors.primary,
+                            onDeleted: () => c.toggleSelection(b.id),
+                          ),
+                        if (selected.length < ComparisonController.maxCompare)
+                          ActionChip(
+                            avatar: const Icon(Icons.add, size: 16),
+                            label: const Text('Add café',
+                                style: TextStyle(fontSize: 12)),
+                            onPressed: () => _pickCafes(context),
+                          ),
+                      ]),
+                      const SizedBox(height: 16),
+                      ComparisonMatrix(
+                        branches: selected,
+                        ratings: selected.map(c.ratingFor).toList(),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: () => _save(context, c),
+                        icon: const Icon(Icons.bookmark_add_outlined),
+                        label: const Text('Save this comparison',
+                            style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ),
+          ),
 
-          // Saved Comparison Lists
-          const SizedBox(height: 28),
-          const Text('Saved Comparison Lists',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              )),
-          const SizedBox(height: 12),
-          if (c.savedLists.isEmpty)
-            const Text('No saved lists yet.',
-                style: TextStyle(color: AppColors.secondaryText)),
-          for (final s in c.savedLists)
-            _SavedListTile(
-              list: s,
-              branchNames: s.branchIds
-                  .map(c.branchById)
-                  .whereType<Branch>()
-                  .map((b) => b.displayName)
-                  .toList(),
-              onOpen: () {
-                c.loadSavedList(s);
-                _snack(context, 'Loaded "${s.name}"');
-              },
-              onDelete: () => _delete(context, c, s),
+          const SizedBox(height: 24),
+          _SavedListsEntry(
+            listCount: c.savedLists.length,
+            favoriteCount: c.favoriteIds.length,
+            onTap: () => _openSavedLists(context),
+          ),
+
+          // Quick access to the three most recent lists
+          for (final s in c.savedLists.take(3))
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Material(
+                color: AppColors.lightAccent,
+                borderRadius: BorderRadius.circular(14),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  leading: const Icon(Icons.bookmark, color: AppColors.primary),
+                  title: Text(s.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryText)),
+                  subtitle: Text(
+                    c.branchesOf(s).map((b) => b.displayName).join('  vs  '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.secondaryText),
+                  ),
+                  trailing: const Icon(Icons.chevron_right,
+                      color: AppColors.primary),
+                  onTap: c.branchesOf(s).length >= ComparisonController.minCompare
+                      ? () {
+                          c.loadSavedList(s);
+                          _snack(context, 'Loaded "${s.name}"');
+                        }
+                      : null,
+                ),
+              ),
             ),
         ],
       ),
@@ -175,7 +156,8 @@ class CompareScreen extends StatelessWidget {
 class _EmptyComparison extends StatelessWidget {
   final int selectedCount;
   final VoidCallback onPick;
-  const _EmptyComparison({required this.selectedCount, required this.onPick});
+  const _EmptyComparison(
+      {super.key, required this.selectedCount, required this.onPick});
 
   @override
   Widget build(BuildContext context) {
@@ -188,62 +170,87 @@ class _EmptyComparison extends StatelessWidget {
       child: Column(children: [
         const Icon(Icons.compare_arrows, size: 48, color: AppColors.secondary),
         const SizedBox(height: 10),
+        const Text('Compare cafés side by side',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primary)),
+        const SizedBox(height: 6),
         Text(
           selectedCount == 0
-              ? 'Pick 2 or 3 cafes to compare prices, Wi-Fi, study vibe and more.'
-              : 'Pick at least one more cafe to compare.',
+              ? 'Pick 2 or 3 cafés to compare prices, Wi-Fi, ratings and more.'
+              : 'Pick at least one more café to compare.',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.secondaryText),
+          style: const TextStyle(fontSize: 13, color: AppColors.secondaryText),
         ),
         const SizedBox(height: 14),
-        ElevatedButton(
+        ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 28)),
+              padding: const EdgeInsets.symmetric(horizontal: 24)),
           onPressed: onPick,
-          child: const Text('Choose cafes'),
+          icon: const Icon(Icons.search, size: 18),
+          label: const Text('Find cafés'),
         ),
       ]),
     );
   }
 }
 
-class _SavedListTile extends StatelessWidget {
-  final SavedComparison list;
-  final List<String> branchNames;
-  final VoidCallback onOpen;
-  final VoidCallback onDelete;
-  const _SavedListTile({
-    required this.list,
-    required this.branchNames,
-    required this.onOpen,
-    required this.onDelete,
+class _SavedListsEntry extends StatelessWidget {
+  final int listCount;
+  final int favoriteCount;
+  final VoidCallback onTap;
+  const _SavedListsEntry({
+    required this.listCount,
+    required this.favoriteCount,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.border),
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.border),
       ),
-      child: ListTile(
-        leading: const Icon(Icons.bookmark, color: AppColors.primary),
-        title: Text(list.name,
-            style: const TextStyle(
-                fontWeight: FontWeight.w600, color: AppColors.primaryText)),
-        subtitle: Text(
-          branchNames.isEmpty
-              ? 'These cafes are no longer available'
-              : branchNames.join('  vs  '),
-          style: const TextStyle(color: AppColors.secondaryText, fontSize: 12),
-        ),
-        onTap: branchNames.length >= ComparisonController.minCompare
-            ? onOpen
-            : null,
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_outline),
-          onPressed: onDelete,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.lightAccent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.collections_bookmark_outlined,
+                  color: AppColors.primary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Saved lists & favourites',
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$listCount comparison list(s) · $favoriteCount favourite café(s)',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.secondaryText),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.primary),
+          ]),
         ),
       ),
     );

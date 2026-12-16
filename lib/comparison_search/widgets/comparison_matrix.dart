@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:itcs444_coffee_app/auth_profiles/models/branch.dart';
+import 'package:itcs444_coffee_app/comparison_search/models/rating_info.dart';
 import 'package:itcs444_coffee_app/comparison_search/utils/branch_display.dart';
 import 'package:itcs444_coffee_app/comparison_search/widgets/branch_photo.dart';
 import 'package:itcs444_coffee_app/themes/app_colors.dart';
 
-/// One row of the matrix: a label, one value per cafe, and the best column.
+/// One row of the matrix: a label, one value per café, and the best column.
 class _MatrixRow {
   final String label;
   final List<String> values;
@@ -12,11 +13,18 @@ class _MatrixRow {
   _MatrixRow(this.label, this.values, [this.bestIndex]);
 }
 
-/// Side-by-side comparison of 2–3 branches.
-/// Rows = metrics, columns = cafes. The best value in a row is highlighted.
+/// Side-by-side comparison of 2–3 branches, including live customer ratings.
+/// Rows = metrics, columns = cafés. The best value in a row is highlighted,
+/// and the café that wins the most rows is shown at the top.
 class ComparisonMatrix extends StatelessWidget {
   final List<Branch> branches;
-  const ComparisonMatrix({super.key, required this.branches});
+  final List<RatingInfo> ratings; // same order as [branches]
+
+  const ComparisonMatrix({
+    super.key,
+    required this.branches,
+    required this.ratings,
+  });
 
   static const _labelColumn = FixedColumnWidth(92);
 
@@ -55,8 +63,62 @@ class ComparisonMatrix extends StatelessWidget {
         bestIndex(_nums(price), lowerIsBetter: true, ignoreZero: true),
       );
 
+  _MatrixRow _ratingRow(String label, double Function(RatingInfo) value) {
+    final values = ratings.map(value).toList();
+    return _MatrixRow(
+      label,
+      [
+        for (var i = 0; i < ratings.length; i++)
+          ratings[i].count > 0 && values[i] > 0
+              ? values[i].toStringAsFixed(1)
+              : '—',
+      ],
+      bestIndex(values, lowerIsBetter: false, ignoreZero: true),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pricing = [
+      _priceRow('Spanish Latte', (b) => b.spanishLattePrice),
+      _priceRow('Espresso', (b) => b.espressoPrice),
+      _priceRow('V60 pour-over', (b) => b.v60Price),
+      _priceRow('Average', (b) => b.avgDrinkPrice),
+    ];
+    final workStudy = [
+      _MatrixRow('Wi-Fi speed', _each((b) => b.wifiLabel),
+          bestIndex(_nums((b) => b.wifiRank), lowerIsBetter: false)),
+      _MatrixRow('Power outlets', _each((b) => b.outletsLabel),
+          bestIndex(_nums((b) => b.outletsRank), lowerIsBetter: false)),
+      _MatrixRow('Noise level', _each((b) => b.noiseLabel),
+          bestIndex(_nums((b) => b.noiseRank), lowerIsBetter: true)),
+      _MatrixRow('Seating comfort', _each((b) => b.comfortLabel),
+          bestIndex(_nums((b) => b.seatingComfort), lowerIsBetter: false)),
+    ];
+    final convenience = [
+      _MatrixRow('Parking', _each((b) => _yesNo(b.parking))),
+      _MatrixRow('Outdoor seating', _each((b) => _yesNo(b.outdoorSeating))),
+      _MatrixRow('Open late', _each((b) => _yesNo(b.openLate))),
+      _MatrixRow('Hours today', _each((b) => b.todayHours)),
+    ];
+    final customerRatings = [
+      _MatrixRow(
+        'Overall',
+        [
+          for (final r in ratings)
+            r.hasRatings
+                ? '★ ${r.label}${r.count > 0 ? ' (${r.count})' : ''}'
+                : 'New',
+        ],
+        bestIndex(ratings.map((r) => r.average).toList(),
+            lowerIsBetter: false, ignoreZero: true),
+      ),
+      _ratingRow('Coffee quality', (r) => r.coffeeQuality),
+      _ratingRow('Wi-Fi reliability', (r) => r.wifiReliability),
+      _ratingRow('Study vibe', (r) => r.studyVibe),
+      _ratingRow('Value for money', (r) => r.valueForMoney),
+    ];
+
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -68,26 +130,16 @@ class ComparisonMatrix extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _header(),
-          _group('Drink Pricing (BHD)', [
-            _priceRow('Spanish Latte', (b) => b.spanishLattePrice),
-            _priceRow('Espresso', (b) => b.espressoPrice),
-            _priceRow('V60 pour-over', (b) => b.v60Price),
+          _winnerBanner([
+            ...pricing,
+            ...workStudy,
+            ...convenience,
+            ...customerRatings,
           ]),
-          _group('Work & Study', [
-            _MatrixRow('Wi-Fi speed', _each((b) => b.wifiLabel),
-                bestIndex(_nums((b) => b.wifiRank), lowerIsBetter: false)),
-            _MatrixRow('Power outlets', _each((b) => b.outletsLabel),
-                bestIndex(_nums((b) => b.outletsRank), lowerIsBetter: false)),
-            _MatrixRow('Noise level', _each((b) => b.noiseLabel),
-                bestIndex(_nums((b) => b.noiseRank), lowerIsBetter: true)),
-            _MatrixRow('Seating comfort', _each((b) => b.comfortLabel),
-                bestIndex(_nums((b) => b.seatingComfort), lowerIsBetter: false)),
-          ]),
-          _group('Convenience', [
-            _MatrixRow('Parking', _each((b) => _yesNo(b.parking))),
-            _MatrixRow('Outdoor seating', _each((b) => _yesNo(b.outdoorSeating))),
-            _MatrixRow('Hours today', _each((b) => b.todayHours)),
-          ]),
+          _group('Customer Ratings (live)', customerRatings),
+          _group('Drink Pricing (BD)', pricing),
+          _group('Work & Study', workStudy),
+          _group('Convenience', convenience),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(children: [
@@ -101,12 +153,54 @@ class ComparisonMatrix extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              const Text('Best value in each row',
-                  style: TextStyle(fontSize: 11, color: AppColors.secondaryText)),
+              const Expanded(
+                child: Text(
+                    'Best value in each row. Ratings update as reviews come in.',
+                    style:
+                        TextStyle(fontSize: 11, color: AppColors.secondaryText)),
+              ),
             ]),
           ),
         ],
       ),
+    );
+  }
+
+  /// "Café X is best in 7 of 12 categories" (hidden if there is a tie).
+  Widget _winnerBanner(List<_MatrixRow> rows) {
+    final wins = List.filled(branches.length, 0);
+    var scored = 0;
+    for (final row in rows) {
+      final best = row.bestIndex;
+      if (best != null) {
+        wins[best]++;
+        scored++;
+      }
+    }
+    if (scored == 0) return const SizedBox.shrink();
+    final top = wins.reduce((a, b) => a > b ? a : b);
+    if (wins.where((w) => w == top).length > 1) return const SizedBox.shrink();
+    final winner = branches[wins.indexOf(top)];
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        const Icon(Icons.emoji_events_outlined, color: Colors.white, size: 22),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            '${winner.displayName} is best in $top of $scored categories',
+            style: const TextStyle(
+                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -182,15 +276,14 @@ class ComparisonMatrix extends StatelessWidget {
   }
 
   Widget _valueCell(String value, bool isBest) {
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
       margin: const EdgeInsets.all(4),
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      decoration: isBest
-          ? BoxDecoration(
-              color: AppColors.lightAccent,
-              borderRadius: BorderRadius.circular(8),
-            )
-          : null,
+      decoration: BoxDecoration(
+        color: isBest ? AppColors.lightAccent : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+      ),
       child: Text(
         value,
         textAlign: TextAlign.center,

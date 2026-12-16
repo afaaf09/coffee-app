@@ -1,16 +1,32 @@
 import 'package:itcs444_coffee_app/auth_profiles/models/branch.dart';
+import 'package:itcs444_coffee_app/comparison_search/models/rating_info.dart';
 import 'package:itcs444_coffee_app/comparison_search/utils/branch_display.dart';
 
-/// The current search text + filter values (area, price range, study-friendly).
+/// How search results are ordered.
+enum SortOption { name, rating, price }
+
+extension SortOptionLabel on SortOption {
+  String get label => switch (this) {
+        SortOption.name => 'Name (A–Z)',
+        SortOption.rating => 'Top rated',
+        SortOption.price => 'Lowest price',
+      };
+}
+
+/// The current search text + filters (area, price range, study-friendly,
+/// minimum rating) and sort order.
 class SearchFilters {
   static const double minPriceLimit = 0;
   static const double maxPriceLimit = 5; // BHD
+  static const ratingSteps = [0.0, 3.0, 3.5, 4.0, 4.5]; // 0 = any
 
   final String query;
   final String? area; // null = all areas
   final double minPrice;
   final double maxPrice;
   final bool studyFriendlyOnly;
+  final double minRating; // 0 = any
+  final SortOption sortBy;
 
   const SearchFilters({
     this.query = '',
@@ -18,16 +34,21 @@ class SearchFilters {
     this.minPrice = minPriceLimit,
     this.maxPrice = maxPriceLimit,
     this.studyFriendlyOnly = false,
+    this.minRating = 0,
+    this.sortBy = SortOption.name,
   });
 
   bool get hasPriceFilter =>
       minPrice > minPriceLimit || maxPrice < maxPriceLimit;
 
+  bool get hasRatingFilter => minRating > 0;
+
   /// Number of active filters (shown as a badge on the filter button).
   int get activeCount =>
       (area != null ? 1 : 0) +
       (hasPriceFilter ? 1 : 0) +
-      (studyFriendlyOnly ? 1 : 0);
+      (studyFriendlyOnly ? 1 : 0) +
+      (hasRatingFilter ? 1 : 0);
 
   SearchFilters copyWith({
     String? query,
@@ -36,6 +57,8 @@ class SearchFilters {
     double? minPrice,
     double? maxPrice,
     bool? studyFriendlyOnly,
+    double? minRating,
+    SortOption? sortBy,
   }) {
     return SearchFilters(
       query: query ?? this.query,
@@ -43,11 +66,13 @@ class SearchFilters {
       minPrice: minPrice ?? this.minPrice,
       maxPrice: maxPrice ?? this.maxPrice,
       studyFriendlyOnly: studyFriendlyOnly ?? this.studyFriendlyOnly,
+      minRating: minRating ?? this.minRating,
+      sortBy: sortBy ?? this.sortBy,
     );
   }
 
-  /// True if [b] passes every active filter.
-  bool matches(Branch b) {
+  /// True if [b] passes every active filter. [rating] is the live rating.
+  bool matches(Branch b, RatingInfo rating) {
     final q = query.trim().toLowerCase();
     if (q.isNotEmpty &&
         !b.displayName.toLowerCase().contains(q) &&
@@ -56,10 +81,14 @@ class SearchFilters {
     }
     if (area != null && b.area != area) return false;
     if (hasPriceFilter) {
-      final price = b.averagePrice;
+      final price = b.avgDrinkPrice;
       if (price == 0 || price < minPrice || price > maxPrice) return false;
     }
     if (studyFriendlyOnly && !b.studyFriendly) return false;
+    if (hasRatingFilter &&
+        (!rating.hasRatings || rating.average < minRating)) {
+      return false;
+    }
     return true;
   }
 }
