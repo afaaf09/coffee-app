@@ -10,10 +10,7 @@ import 'package:itcs444_coffee_app/themes/app_colors.dart';
 
 enum _Tab { today, upcoming, past, cancelled }
 
-/// Owner view of the Bookings tab: reservations made at the owner's branches.
-///
-/// Shown inside OwnerShell (which provides the app bar), so this screen has
-/// no Scaffold/AppBar of its own.
+
 class OwnerBookingsScreen extends StatefulWidget {
   const OwnerBookingsScreen({super.key});
 
@@ -28,12 +25,11 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
   Stream<List<Branch>>? _branches;
 
   _Tab _tab = _Tab.today;
-  String? _branchId; // null = all branches
+  String? _branchId; 
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Subscribe once per signed-in owner.
     final uid = context.watch<AuthController>().uid;
     if (uid == _uid) return;
     _uid = uid;
@@ -41,8 +37,6 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
     _bookings = uid == null ? null : _service.ownerBookings(uid);
     _branches = uid == null ? null : ProfileService().watchOwnerBranches(uid);
   }
-
-  // ------------------------------------------------------------ helpers ---
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -135,7 +129,6 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
     );
   }
 
-  // -------------------------------------------------------------- build ---
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +444,6 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
   }
 }
 
-/// One reservation with the owner's actions.
 class _OwnerBookingCard extends StatelessWidget {
   final Booking booking;
   final bool showCafeName;
@@ -577,7 +569,6 @@ class _OwnerBookingCard extends StatelessWidget {
   Widget _actions(bool started) {
     final b = booking;
 
-    // Confirmed and the table time has arrived: record what happened.
     if (b.isConfirmed && started) {
       return Row(
         children: [
@@ -598,7 +589,6 @@ class _OwnerBookingCard extends StatelessWidget {
       );
     }
 
-    // Confirmed and still in the future: the cafe can cancel it.
     if (b.isConfirmed) {
       return SizedBox(
         width: double.infinity,
@@ -609,7 +599,6 @@ class _OwnerBookingCard extends StatelessWidget {
       );
     }
 
-    // Completed / no-show can be undone if marked by mistake.
     if (b.status == Booking.completed || b.status == Booking.noShow) {
       return Align(
         alignment: Alignment.centerLeft,
