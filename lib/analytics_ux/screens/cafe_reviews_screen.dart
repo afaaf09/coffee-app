@@ -398,9 +398,9 @@ class _CafeReviewsScreenState
                       CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isMine
-                          ? 'You'
-                          : review.customerName,
+                     review.customerName.trim().isEmpty
+                      ? 'Customer'
+                      : review.customerName,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -409,8 +409,8 @@ class _CafeReviewsScreenState
                     ),
 
                     Text(
-                      DateFormat('dd MMM yyyy')
-                          .format(review.createdAt),
+                      DateFormat('dd MMM yyyy • h:mm a')
+    .format(review.createdAt.toLocal()),
                       style: const TextStyle(
                         fontSize: 10,
                         color: AppColors.secondaryText,
@@ -495,6 +495,42 @@ class _CafeReviewsScreenState
                 fontSize: 13,
                 height: 1.6,
                 color: AppColors.primaryText,
+              ),
+            ),
+          ],
+
+          // Public response from the café owner, read from the same Firestore review.
+          if (review.ownerReply.trim().isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.lightAccent,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Response from the café',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  if (review.ownerRepliedAt != null)
+                    Text(
+                      DateFormat('dd MMM yyyy • h:mm a')
+                          .format(review.ownerRepliedAt!.toLocal()),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: AppColors.secondaryText,
+                      ),
+                    ),
+                  const SizedBox(height: 6),
+                  Text(review.ownerReply),
+                ],
               ),
             ),
           ],
