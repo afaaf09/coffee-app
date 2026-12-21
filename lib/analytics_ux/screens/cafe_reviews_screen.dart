@@ -398,9 +398,9 @@ class _CafeReviewsScreenState
                       CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isMine
-                          ? 'You'
-                          : review.customerName,
+                     review.customerName.trim().isEmpty
+                      ? 'Customer'
+                      : review.customerName,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -409,8 +409,8 @@ class _CafeReviewsScreenState
                     ),
 
                     Text(
-                      DateFormat('dd MMM yyyy')
-                          .format(review.createdAt),
+                      DateFormat('dd MMM yyyy • h:mm a')
+    .format(review.createdAt.toLocal()),
                       style: const TextStyle(
                         fontSize: 10,
                         color: AppColors.secondaryText,
