@@ -21,19 +21,41 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
       allow update, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
 
-match /reviews/{customerId} {
-  allow read: if request.auth != null;
+      // Reviews: anyone signed in can read; each customer writes only their
+      // own review (the document id is their uid).
+      match /reviews/{customerId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == customerId;
+      }
+    }
 
-  allow create, update: if request.auth != null
-    && request.auth.uid == customerId
-    && get(
-      /databases/$(database)/documents/users/$(request.auth.uid)
-    ).data.role == 'customer';
+    // Table bookings. The customer who made it and the owner of the booked
+    // branch can read it. After creation, only the status can change.
+    match /bookings/{bookingId} {
+      function isCustomer() { return request.auth.uid == resource.data.customerId; }
+      function isOwner() { return request.auth.uid == resource.data.ownerId; }
+      function onlyStatusChanges() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'cancelledBy', 'updatedAt']);
+      }
 
-  allow delete: if request.auth != null
-    && request.auth.uid == customerId;
-}
+      allow read: if signedIn() && (isCustomer() || isOwner());
 
+      allow create: if signedIn()
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.guests is int
+        && request.resource.data.guests >= 1 && request.resource.data.guests <= 12
+        // ownerId must really be the owner of the booked branch.
+        && get(/databases/$(database)/documents/branches/$(request.resource.data.branchId)).data.ownerId
+             == request.resource.data.ownerId;
+
+      // Customers can only cancel their own booking.
+      allow update: if signedIn() && onlyStatusChanges() && (
+        (isCustomer() && request.resource.data.status == 'cancelled'
+                      && request.resource.data.cancelledBy == 'customer')
+        || (isOwner() && request.resource.data.status in ['confirmed', 'completed', 'no_show', 'cancelled'])
+      );
     }
   }
 }
