@@ -23,9 +23,30 @@ service cloud.firestore {
 
       // Reviews: anyone signed in can read; each customer writes only their
       // own review (the document id is their uid).
+      // The branch owner may only add/edit a reply (max 600 characters).
       match /reviews/{customerId} {
+        function isBranchOwner() {
+          return get(/databases/$(database)/documents/branches/$(branchId)).data.ownerId
+            == request.auth.uid;
+        }
+        function onlyReplyChanges() {
+          return request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['ownerReply', 'ownerRepliedAt']);
+        }
+        function validReply() {
+          return (!('ownerReply' in request.resource.data)
+              || (request.resource.data.ownerReply is string
+                  && request.resource.data.ownerReply.size() <= 600))
+            && (!('ownerRepliedAt' in request.resource.data)
+              || request.resource.data.ownerRepliedAt == request.time);
+        }
+
         allow read: if signedIn();
-        allow write: if signedIn() && request.auth.uid == customerId;
+        allow create, delete: if signedIn() && request.auth.uid == customerId;
+        allow update: if signedIn() && (
+          request.auth.uid == customerId
+          || (isBranchOwner() && onlyReplyChanges() && validReply())
+        );
       }
     }
 
