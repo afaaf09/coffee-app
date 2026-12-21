@@ -3,6 +3,11 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
 
+    // Role stored on the signed-in user's profile ('customer' or 'owner').
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
       allow create: if signedIn() && request.auth.uid == userId
@@ -18,8 +23,13 @@ service cloud.firestore {
 
     match /branches/{branchId} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
-      allow update, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+      // Only owner accounts can create branches, and only for themselves.
+      allow create: if signedIn() && myRole() == 'owner'
+        && request.resource.data.ownerId == request.auth.uid;
+      // The owner can edit/delete their branch but cannot give it away.
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
 
       // Reviews: anyone signed in can read; each customer writes only their
       // own review (the document id is their uid).
@@ -28,6 +38,19 @@ service cloud.firestore {
         function isBranchOwner() {
           return get(/databases/$(database)/documents/branches/$(branchId)).data.ownerId
             == request.auth.uid;
+        }
+        function rating(v) { return v is int && v >= 1 && v <= 5; }
+        // Same limits as the app: ratings 1-5, comment <= 500, photo <= ~500 KB.
+        function validReview() {
+          let d = request.resource.data;
+          return rating(d.coffeeQuality) && rating(d.wifiReliability)
+            && rating(d.studyVibe) && rating(d.valueForMoney)
+            && d.comment is string && d.comment.size() <= 500
+            && d.photo is string && d.photo.size() <= 500000;
+        }
+        function touchesReply() {
+          return request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['ownerReply', 'ownerRepliedAt']);
         }
         function onlyReplyChanges() {
           return request.resource.data.diff(resource.data).affectedKeys()
@@ -42,11 +65,19 @@ service cloud.firestore {
         }
 
         allow read: if signedIn();
-        allow create, delete: if signedIn() && request.auth.uid == customerId;
+        // Only customer accounts can write a review, and only their own.
+        allow create: if signedIn() && request.auth.uid == customerId
+          && myRole() == 'customer'
+          && validReview()
+          && !('ownerReply' in request.resource.data)
+          && !('ownerRepliedAt' in request.resource.data);
         allow update: if signedIn() && (
-          request.auth.uid == customerId
+          // Customer edits their review but can't touch the owner's reply.
+          (request.auth.uid == customerId && validReview() && !touchesReply())
+          // Branch owner can only add/edit/remove their reply.
           || (isBranchOwner() && onlyReplyChanges() && validReply())
         );
+        allow delete: if signedIn() && request.auth.uid == customerId;
       }
     }
 
@@ -64,6 +95,8 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.customerId == request.auth.uid
+        // Customers book; an owner may also book a table at their own branch.
+        && (myRole() == 'customer' || request.resource.data.ownerId == request.auth.uid)
         && request.resource.data.status == 'confirmed'
         && request.resource.data.guests is int
         && request.resource.data.guests >= 1 && request.resource.data.guests <= 12
