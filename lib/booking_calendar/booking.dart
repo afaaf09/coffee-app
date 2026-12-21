@@ -1,10 +1,32 @@
+import 'dart:async';
+import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:itcs444_coffee_app/firebase_options.dart';
+import 'package:itcs444_coffee_app/auth_profiles/models/branch.dart';
+import 'package:itcs444_coffee_app/comparison_search/services/comparison_service.dart';
+import 'package:itcs444_coffee_app/comparison_search/utils/branch_display.dart';
+import 'package:itcs444_coffee_app/auth_profiles/controllers/auth_controller.dart';
+import 'package:itcs444_coffee_app/auth_profiles/login_screen.dart';
+import 'package:itcs444_coffee_app/booking_calendar/models/booking_model.dart';
+import 'package:itcs444_coffee_app/booking_calendar/services/booking_service.dart';
+import 'package:itcs444_coffee_app/booking_calendar/screens/owner_bookings_screen.dart';
+import 'package:provider/provider.dart';
 import '/themes/app_colors.dart';
 import '/themes/app_theme.dart';
 
-void main() {
-  runApp(const Cafevia());
+export 'package:itcs444_coffee_app/booking_calendar/models/booking_model.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AuthController(),
+      child: const Cafevia(),
+    ),
+  );
 }
 
 class Cafevia extends StatelessWidget {
@@ -16,79 +38,81 @@ class Cafevia extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: "Cafévia",
       theme: AppTheme.lightTheme,
-      home: const BookingHome(),
+      home: Builder(
+        builder: (context) {
+          final auth = context.watch<AuthController>();
+          if (auth.user != null) return const BookingHome();
+          if (auth.isLoading && auth.error == null) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return const LoginScreen();
+        },
+      ),
     );
   }
 }
 
 class Cafe {
+  final String id;
+  final String ownerId;
   final String name;
   final String description;
   final String image;
   final String location;
 
   const Cafe({
+    this.id = '',
+    this.ownerId = '',
     required this.name,
     required this.description,
     required this.image,
     required this.location,
   });
+
+  factory Cafe.fromBranch(Branch b) {
+    final description = b.categoryTags.isNotEmpty
+        ? b.categoryTags.join(' · ')
+        : 'Hours today: ${b.todayHours}';
+    return Cafe(
+      id: b.id,
+      ownerId: b.ownerId,
+      name: b.displayName,
+      description: description,
+      image: b.coverPhoto,
+      location: b.area.isEmpty ? 'Bahrain' : '${b.area}, Bahrain',
+    );
+  }
 }
 
-class Booking {
-  final String cafe;
-  final String date;
-  final String time;
-  final int guests;
-  final String name;
-  final String phone;
-  final String request;
-
-  Booking({
-    required this.cafe,
-    required this.date,
-    required this.time,
-    required this.guests,
-    required this.name,
-    required this.phone,
-    required this.request,
+Stream<List<Cafe>> cafesStream() {
+  return ComparisonService().branchesStream().map((branches) {
+    final active = branches.where((b) => b.isActive).toList()
+      ..sort((a, b) => a.cafeName.compareTo(b.cafeName));
+    return active.map(Cafe.fromBranch).toList();
   });
 }
-
-final List<Booking> bookings = [];
-
-const List<Cafe> cafes = [
-  Cafe(
-    name: "Paulette",
-    description: "Coffee, breakfast and fresh pastries",
-    image: "https://www.paulette.cafe/_next/image?url=%2Fimages%2Fpaulette-editorial%2Fwoodlands-storefront.webp&w=3840&q=75&dpl=dpl_CNhHPc4aqjkLZi4gtVZPZg82XNnC",
-    location: "Manama, Bahrain",
-  ),
-  Cafe(
-    name: "Sandwich Bar",
-    description: "A cozy place for brunch and lunch",
-    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQeO7-f5qS8WN5YUMaOfSYBR9xuhmtkL2swD3rjS0iTPg4vYg7URNyCfiZn&s=10",
-    location: "Riffa, Bahrain",
-  ),
-  Cafe(
-    name: "The Corner Cafe",
-    description: "Joe's Famous Deli",
-    image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQeTb0w_B1ucxsauSHjb1IlZy-Ux-jn2RYA57NkE_Db8CChOWs2N0WCIsQ&s=10",
-    location: "Muharraq, Bahrain",
-  ),
-];
 
 class BookingHome extends StatelessWidget {
   const BookingHome({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const ExploreScreen();
+    final isOwner = context.watch<AuthController>().user?.isOwner ?? false;
+    return isOwner ? const OwnerBookingsScreen() : const ExploreScreen();
   }
 }
 
-class ExploreScreen extends StatelessWidget {
+class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
+
+  @override
+  State<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends State<ExploreScreen> {
+  late final Stream<List<Cafe>> _cafes = cafesStream();
 
   @override
   Widget build(BuildContext context) {
@@ -156,21 +180,85 @@ class ExploreScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            ...cafes.map(
-              (cafe) => CafeCard(
-                cafe: cafe,
-                onBook: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => BookingScreen(cafe: cafe),
-                    ),
+            StreamBuilder<List<Cafe>>(
+              stream: _cafes,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return cafesMessage(
+                    Icons.error_outline,
+                    "Could not load cafes",
+                    "${snapshot.error}",
                   );
-                },
-              ),
+                }
+                if (!snapshot.hasData) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final cafes = snapshot.data!;
+                if (cafes.isEmpty) {
+                  return cafesMessage(
+                    Icons.local_cafe_outlined,
+                    "No cafes yet",
+                    "Cafes will appear here once they are added.",
+                  );
+                }
+                return Column(
+                  children: cafes
+                      .map(
+                        (cafe) => CafeCard(
+                          cafe: cafe,
+                          onBook: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => BookingScreen(cafe: cafe),
+                              ),
+                            );
+                          },
+                        ),
+                      )
+                      .toList(),
+                );
+              },
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget cafesMessage(IconData icon, String title, String subtitle) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 35),
+      decoration: BoxDecoration(
+        color: AppColors.lightAccent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 45, color: AppColors.secondary),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.primaryText,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.secondaryText,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -184,9 +272,7 @@ class ExploreScreen extends StatelessWidget {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => MyBookingsScreen(
-              onChanged: () {},
-            ),
+            builder: (_) => const MyBookingsScreen(),
           ),
         );
       },
@@ -207,11 +293,13 @@ class ExploreScreen extends StatelessWidget {
     height: 48,
     child: ElevatedButton(
       onPressed: () {
+        final uid = context.read<AuthController>().uid;
+        if (uid == null) return;
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => WeeklyCalendarScreen(
-              bookings: bookings,
+              bookings: BookingService().customerBookings(uid),
             ),
           ),
         );
@@ -238,6 +326,43 @@ class CafeCard extends StatelessWidget {
     required this.onBook,
   });
 
+  Widget cafeImage() {
+    final placeholder = Container(
+      height: 170,
+      width: double.infinity,
+      color: AppColors.lightAccent,
+      child: const Icon(
+        Icons.restaurant,
+        size: 45,
+        color: AppColors.secondary,
+      ),
+    );
+
+    if (cafe.image.isEmpty) return placeholder;
+
+    if (cafe.image.startsWith('http')) {
+      return Image.network(
+        cafe.image,
+        height: 170,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      );
+    }
+
+    try {
+      return Image.memory(
+        base64Decode(cafe.image),
+        height: 170,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      );
+    } catch (_) {
+      return placeholder;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Card(
@@ -252,21 +377,7 @@ class CafeCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Image.network(
-            cafe.image,
-            height: 170,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(
-              height: 170,
-              color: AppColors.lightAccent,
-              child: const Icon(
-                Icons.restaurant,
-                size: 45,
-                color: AppColors.secondary,
-              ),
-            ),
-          ),
+          cafeImage(),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -338,10 +449,19 @@ class _BookingScreenState extends State<BookingScreen> {
   DateTime selectedDate = DateTime.now();
   String? selectedTime;
   int guests = 2;
+  bool saving = false;
 
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
   final requestController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final user = context.read<AuthController>().user;
+    nameController.text = user?.name ?? '';
+    phoneController.text = user?.phone ?? '';
+  }
 
   final List<String> timeSlots = [
     "10:00 AM",
@@ -386,21 +506,32 @@ class _BookingScreenState extends State<BookingScreen> {
     return "${date.day}/${date.month}/${date.year}";
   }
 
-  void confirmBooking() {
+  void showMessage(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text)),
+    );
+  }
+
+  Future<void> confirmBooking() async {
     if (nameController.text.trim().isEmpty ||
         phoneController.text.trim().isEmpty ||
         selectedTime == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please complete all required fields."),
-        ),
-      );
+      showMessage("Please complete all required fields.");
       return;
     }
 
-    final booking = Booking(
+    final uid = context.read<AuthController>().uid;
+    if (uid == null) {
+      showMessage("Please sign in to book a table.");
+      return;
+    }
+
+    final draft = Booking(
+      branchId: widget.cafe.id,
+      ownerId: widget.cafe.ownerId,
+      customerId: uid,
       cafe: widget.cafe.name,
-      date: formatDate(selectedDate),
+      day: selectedDate,
       time: selectedTime!,
       guests: guests,
       name: nameController.text.trim(),
@@ -408,7 +539,22 @@ class _BookingScreenState extends State<BookingScreen> {
       request: requestController.text.trim(),
     );
 
-    bookings.add(booking);
+    if (!draft.startsAt.isAfter(DateTime.now())) {
+      showMessage("That time has already passed. Please pick a later slot.");
+      return;
+    }
+
+    setState(() => saving = true);
+    final Booking booking;
+    try {
+      booking = await BookingService().create(draft);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => saving = false);
+      showMessage("Could not save your booking: $e");
+      return;
+    }
+    if (!mounted) return;
 
     Navigator.pushReplacement(
       context,
@@ -600,8 +746,14 @@ class _BookingScreenState extends State<BookingScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: confirmBooking,
-                child: const Text("Review & Confirm Booking"),
+                onPressed: saving ? null : confirmBooking,
+                child: saving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text("Review & Confirm Booking"),
               ),
             ),
             const SizedBox(height: 20),
@@ -691,13 +843,7 @@ class BookingSuccessScreen extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const BookingHome(),
-                    ),
-                    (route) => false,
-                  );
+                  Navigator.popUntil(context, (route) => route.isFirst);
                 },
                 child: const Text("Back to Home"),
               ),
@@ -775,31 +921,66 @@ class BookingDetailsCard extends StatelessWidget {
   }
 }
 
-class MyBookingsScreen extends StatefulWidget {
-  final VoidCallback onChanged;
+class StatusBadge extends StatelessWidget {
+  final Booking booking;
 
-  const MyBookingsScreen({
-    super.key,
-    required this.onChanged,
-  });
+  const StatusBadge({super.key, required this.booking});
+
+  @override
+  Widget build(BuildContext context) {
+    final active = booking.isConfirmed;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: active ? AppColors.primary : AppColors.lightAccent,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        booking.statusLabel,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: active ? AppColors.background : AppColors.secondaryText,
+        ),
+      ),
+    );
+  }
+}
+
+class MyBookingsScreen extends StatefulWidget {
+  const MyBookingsScreen({super.key});
 
   @override
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
 }
 
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
-  void cancelBooking(int index) {
-    setState(() {
-      bookings.removeAt(index);
-    });
+  final _service = BookingService();
+  Stream<List<Booking>>? _stream;
 
-    widget.onChanged();
+  @override
+  void initState() {
+    super.initState();
+    final uid = context.read<AuthController>().uid;
+    if (uid != null) _stream = _service.customerBookings(uid);
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Booking cancelled."),
-      ),
-    );
+  Future<void> cancelBooking(Booking booking) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _service.setStatus(
+        booking.id,
+        Booking.cancelled,
+        cancelledBy: 'customer',
+      );
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Booking cancelled.")),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text("Could not cancel: $e")),
+      );
+    }
   }
 
   @override
@@ -808,7 +989,36 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       appBar: AppBar(
         title: const Text("My Bookings"),
       ),
-      body: bookings.isEmpty
+      body: StreamBuilder<List<Booking>>(
+        stream: _stream,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(30),
+                child: Text(
+                  "Could not load bookings: ${snapshot.error}",
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.secondaryText),
+                ),
+              ),
+            );
+          }
+          if (_stream != null && !snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final all = snapshot.data ?? [];
+          final upcoming = all.where((b) => b.isUpcoming).toList();
+          final past = all.where((b) => !b.isUpcoming).toList().reversed;
+          final bookings = [...upcoming, ...past];
+          return buildList(bookings);
+        },
+      ),
+    );
+  }
+
+  Widget buildList(List<Booking> bookings) {
+    return bookings.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(30),
@@ -858,13 +1068,21 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        booking.cafe,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryText,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              booking.cafe,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryText,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          StatusBadge(booking: booking),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       detailLine(
@@ -879,20 +1097,21 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         Icons.people_outline,
                         "${booking.guests} guests",
                       ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: () => cancelBooking(index),
-                          child: const Text("Cancel Booking"),
+                      if (booking.isUpcoming) ...[
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: () => cancelBooking(booking),
+                            child: const Text("Cancel Booking"),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 );
               },
-            ),
-    );
+            );
   }
 
   Widget detailLine(IconData icon, String text) {
@@ -919,11 +1138,15 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 }
 
 class WeeklyCalendarScreen extends StatefulWidget {
-  final List<Booking> bookings;
+  final Stream<List<Booking>> bookings;
+  final String title;
+  final String subtitle;
 
   const WeeklyCalendarScreen({
     super.key,
     required this.bookings,
+    this.title = "Your Schedule",
+    this.subtitle = "View your reservations throughout the week.",
   });
 
   @override
@@ -933,6 +1156,28 @@ class WeeklyCalendarScreen extends StatefulWidget {
 
 class _WeeklyCalendarScreenState extends State<WeeklyCalendarScreen> {
   DateTime selectedDate = DateTime.now();
+  List<Booking> bookings = [];
+  String? loadError;
+  StreamSubscription<List<Booking>>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.bookings.listen((list) {
+      setState(() {
+        loadError = null;
+        bookings = list.where((b) => !b.isCancelled).toList();
+      });
+    }, onError: (e) {
+      setState(() => loadError = "Could not load bookings: $e");
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
 
   DateTime get weekStart {
     final date = DateTime(
@@ -953,16 +1198,6 @@ class _WeeklyCalendarScreenState extends State<WeeklyCalendarScreen> {
     return List.generate(
       7,
       (index) => weekStart.add(Duration(days: index)),
-    );
-  }
-
-  DateTime parseBookingDate(String date) {
-    final parts = date.split('/');
-
-    return DateTime(
-      int.parse(parts[2]),
-      int.parse(parts[1]),
-      int.parse(parts[0]),
     );
   }
 
@@ -990,24 +1225,12 @@ class _WeeklyCalendarScreenState extends State<WeeklyCalendarScreen> {
   }
 
   List<Booking> get selectedDayBookings {
-    return widget.bookings.where((booking) {
-      final date = parseBookingDate(booking.date);
-
-      return date.year == selectedDate.year &&
-          date.month == selectedDate.month &&
-          date.day == selectedDate.day;
-    }).toList()
-      ..sort((a, b) => a.time.compareTo(b.time));
+    return bookings.where((booking) => booking.isOn(selectedDate)).toList()
+      ..sort(Booking.byStart);
   }
 
   bool hasBookings(DateTime date) {
-    return widget.bookings.any((booking) {
-      final bookingDate = parseBookingDate(booking.date);
-
-      return bookingDate.year == date.year &&
-          bookingDate.month == date.month &&
-          bookingDate.day == date.day;
-    });
+    return bookings.any((booking) => booking.isOn(date));
   }
 
   void changeWeek(int amount) {
@@ -1041,18 +1264,18 @@ class _WeeklyCalendarScreenState extends State<WeeklyCalendarScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              "Your Schedule",
-              style: TextStyle(
+            Text(
+              widget.title,
+              style: const TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.bold,
                 color: AppColors.primaryText,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              "View your reservations throughout the week.",
-              style: TextStyle(
+            Text(
+              widget.subtitle,
+              style: const TextStyle(
                 color: AppColors.secondaryText,
                 fontSize: 14,
               ),
@@ -1245,6 +1468,13 @@ class _WeeklyCalendarScreenState extends State<WeeklyCalendarScreen> {
   }
 
   Widget buildDailySchedule() {
+    if (loadError != null) {
+      return Text(
+        loadError!,
+        style: const TextStyle(color: Colors.red, fontSize: 13),
+      );
+    }
+
     final dailyBookings = selectedDayBookings;
 
     if (dailyBookings.isEmpty) {
