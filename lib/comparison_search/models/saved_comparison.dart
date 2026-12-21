@@ -7,12 +7,14 @@ class SavedComparison {
   final String name;
   final List<String> branchIds;
   final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   SavedComparison({
     required this.id,
     required this.name,
     required this.branchIds,
     this.createdAt,
+    this.updatedAt,
   });
 
   factory SavedComparison.fromMap(String id, Map<String, dynamic> m) =>
@@ -21,11 +23,15 @@ class SavedComparison {
         name: m['name'] ?? '',
         branchIds: List<String>.from(m['branchIds'] ?? []),
         createdAt: (m['createdAt'] as Timestamp?)?.toDate(),
+        updatedAt: (m['updatedAt'] as Timestamp?)?.toDate(),
       );
 
+  /// Data for a new list (or for restoring a deleted one with "Undo").
   Map<String, dynamic> toMap() => {
         'name': name,
         'branchIds': branchIds,
-        'createdAt': FieldValue.serverTimestamp(),
+        'createdAt': createdAt != null
+            ? Timestamp.fromDate(createdAt!)
+            : FieldValue.serverTimestamp(),
       };
 }

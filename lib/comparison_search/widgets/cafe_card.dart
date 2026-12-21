@@ -1,19 +1,29 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:itcs444_coffee_app/auth_profiles/models/branch.dart';
+import 'package:itcs444_coffee_app/comparison_search/controllers/comparison_controller.dart';
+import 'package:itcs444_coffee_app/comparison_search/models/rating_info.dart';
 import 'package:itcs444_coffee_app/comparison_search/utils/branch_display.dart';
 import 'package:itcs444_coffee_app/comparison_search/widgets/branch_photo.dart';
+import 'package:itcs444_coffee_app/comparison_search/widgets/rating_chip.dart';
 import 'package:itcs444_coffee_app/themes/app_colors.dart';
 
-/// Cafe card used in search results (and reusable on the dashboards).
+/// Café card used in search results, saved lists and the Explore tab.
 ///
-/// [onTap] lets other screens open their own branch details page.
-/// Set [showCompareToggle] to show the "add to comparison" button.
+/// The rating is live: it is read from ComparisonController, so it updates
+/// as soon as a customer adds, edits or deletes a review.
 class CafeCard extends StatelessWidget {
   final Branch branch;
   final VoidCallback? onTap;
   final bool showCompareToggle;
   final bool isSelected;
   final VoidCallback? onCompareToggle;
+  final bool showFavoriteToggle;
+  final bool isFavorite;
+  final VoidCallback? onFavoriteToggle;
+
+  /// Optional: pass a rating to override the live one.
+  final RatingInfo? rating;
 
   const CafeCard({
     super.key,
@@ -22,12 +32,18 @@ class CafeCard extends StatelessWidget {
     this.showCompareToggle = false,
     this.isSelected = false,
     this.onCompareToggle,
+    this.showFavoriteToggle = false,
+    this.isFavorite = false,
+    this.onFavoriteToggle,
+    this.rating,
   });
 
   @override
   Widget build(BuildContext context) {
-    final rating = branch.averageRating;
-    final price = branch.averagePrice;
+    final info = rating ??
+        context.select<ComparisonController, RatingInfo>(
+            (c) => c.ratingFor(branch));
+    final price = branch.avgDrinkPrice;
 
     return Material(
       color: Colors.white,
@@ -62,7 +78,7 @@ class CafeCard extends StatelessWidget {
                       color: AppColors.primaryText,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Row(children: [
                     const Icon(Icons.location_on_outlined,
                         size: 14, color: AppColors.secondaryText),
@@ -74,14 +90,8 @@ class CafeCard extends StatelessWidget {
                             fontSize: 12, color: AppColors.secondaryText),
                       ),
                     ),
-                    if (rating != null) ...[
-                      const SizedBox(width: 8),
-                      const Icon(Icons.star_rounded,
-                          size: 15, color: AppColors.secondary),
-                      Text(rating.toStringAsFixed(1),
-                          style: const TextStyle(
-                              fontSize: 12, color: AppColors.primaryText)),
-                    ],
+                    const SizedBox(width: 8),
+                    RatingChip(info),
                   ]),
                   const SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 4, children: [
@@ -93,9 +103,7 @@ class CafeCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 8),
                   Text(
-                    price > 0
-                        ? '${formatBhd(price)} BHD avg'
-                        : 'Prices not set',
+                    price > 0 ? '${formatBhd(price)} BD avg' : 'Prices not set',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -105,16 +113,40 @@ class CafeCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (showCompareToggle)
-              IconButton(
-                tooltip: isSelected ? 'Remove from comparison' : 'Add to comparison',
-                onPressed: onCompareToggle,
-                icon: Icon(
-                  isSelected ? Icons.check_circle : Icons.add_circle_outline,
-                  color: isSelected ? AppColors.primary : AppColors.secondary,
-                  size: 28,
-                ),
-              ),
+            if (showFavoriteToggle || showCompareToggle)
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                if (showFavoriteToggle)
+                  IconButton(
+                    tooltip: isFavorite
+                        ? 'Remove from favourites'
+                        : 'Add to favourites',
+                    onPressed: onFavoriteToggle,
+                    icon: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, anim) =>
+                          ScaleTransition(scale: anim, child: child),
+                      child: Icon(
+                        isFavorite ? Icons.favorite : Icons.favorite_border,
+                        key: ValueKey(isFavorite),
+                        color: AppColors.primary,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                if (showCompareToggle)
+                  IconButton(
+                    tooltip: isSelected
+                        ? 'Remove from comparison'
+                        : 'Add to comparison',
+                    onPressed: onCompareToggle,
+                    icon: Icon(
+                      isSelected ? Icons.check_circle : Icons.add_circle_outline,
+                      color:
+                          isSelected ? AppColors.primary : AppColors.secondary,
+                      size: 26,
+                    ),
+                  ),
+              ]),
           ]),
         ),
       ),
